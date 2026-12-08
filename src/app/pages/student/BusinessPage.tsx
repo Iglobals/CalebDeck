@@ -103,7 +103,7 @@ export default function BusinessPage() {
     if (!vendorName || !contactPhone) return;
 
     const offerLine = isPureFreeMode
-      ? `Free ${commercialConfig.freeListingDurationMonths}-Month Listing Campaign (Subscriptions Paused)`
+      ? `Free ${commercialConfig.freeListingDurationMonths}-Month Listing Offer`
       : freeCampaignOpen
         ? `${plan} — starting with ${commercialConfig.freeListingDurationMonths}-Month Free Intro`
         : plan;
@@ -212,7 +212,7 @@ I would like to onboard my business to CalebDeck Business.`;
             <Gift className="w-3.5 h-3.5" />
             <span>
               {commercialConfig.campaignTitle} ·{' '}
-              {commercialConfig.subscriptionRequired ? 'Free Intro Offer' : 'Subscriptions Paused'}
+              {commercialConfig.subscriptionRequired ? 'Free Intro Offer' : 'Free Listing Offer'}
             </span>
           </div>
         )}
