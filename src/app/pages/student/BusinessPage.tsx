@@ -300,7 +300,7 @@ I would like to onboard my business to CalebDeck Business.`;
               <div className="lg:col-span-7 space-y-4">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-[0.18em] bg-[#FCD34D] text-[#110C1D]">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Vendor Subscriptions Currently Paused
+                  Free Listings for a Limited Time
                 </span>
                 <h2
                   className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight"
