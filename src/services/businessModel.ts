@@ -139,7 +139,7 @@ export const DEFAULT_BUSINESS_COMMERCIAL_CONFIG: BusinessCommercialConfig = {
   campaignTitle: '3-Month Free Campus Listing',
   campaignHeadline: 'Product listings are FREE for 3 months.',
   campaignDescription:
-    "Running a business as a student is already challenging. Finding customers shouldn't make it harder. List fashion, sneakers, gadgets, campus services, and more for free while vendor subscriptions are paused.",
+    "Running a business as a student is already challenging. Finding customers shouldn't make it harder. List fashion, sneakers, gadgets, campus services, and more for free with no subscription fee.",
   campaignStartDate: null,
   campaignEndDate: null,
   allowSelfServiceActivation: true,
