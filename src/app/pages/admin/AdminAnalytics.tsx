@@ -20,7 +20,8 @@ export default function AdminAnalytics() {
     const [orders, setOrders] = useState<any[]>([]);
     const [hostels, setHostels] = useState<Hostel[]>([]);
     const [platformSettings, setPlatformSettings] = useState<any>(null);
-    const [timeRange, setTimeRange] = useState<TimeRange>('week');
+    const [timeRange, setTimeRange] = useState<TimeRange>('month');
+    const [verticalScope, setVerticalScope] = useState<'ACTIVE' | 'ALL' | 'LEGACY'>('ACTIVE');
     const [loading, setLoading] = useState(true);
     const { adminTheme } = useTheme();
 
@@ -86,11 +87,14 @@ export default function AdminAnalytics() {
         return orders.filter(o => {
             if (!isCalebDeckOrder(o)) return false;
             if (excludedStatuses.includes(o.status)) return false;
+            const vertical = resolveOrderVertical(o);
+            if (verticalScope === 'ACTIVE' && vertical !== 'FASHION') return false;
+            if (verticalScope === 'LEGACY' && vertical === 'FASHION') return false;
             const d = parseDate(o.createdAt);
             if (!d) return false;
             return isWithinInterval(d, rangeBounds);
         });
-    }, [orders, timeRange, platformSettings]);
+    }, [orders, timeRange, verticalScope, platformSettings]);
 
     const isGroupOrder = (o: any) => o.deliveryMode === 'group' || o.deliveryMode === 'GROUP';
     const isComboOrder = (o: any) => o.type === 'combo';
@@ -372,23 +376,46 @@ export default function AdminAnalytics() {
 
     return (
         <AdminLayout title="Analytics">
-            {/* Time Range Selector */}
+            {/* Time Range & Active vs Historical Scope Selector */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
-              <div className="flex flex-wrap items-center gap-2">
-                {rangeOptions.map(range => (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {rangeOptions.map(range => (
+                      <button
+                          key={range}
+                          onClick={() => setTimeRange(range)}
+                          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${timeRange === range
+                              ? 'bg-[#7C3AED] text-white shadow-lg shadow-[#7C3AED]/20'
+                              : isDark
+                                  ? 'bg-[#2A2A2A] text-[#9C8F7F] hover:bg-[#333333]'
+                                  : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                              }`}
+                      >
+                          {range === 'today' ? 'Today' : range === 'week' ? 'This Week' : 'This Month'}
+                      </button>
+                  ))}
+                </div>
+
+                <div className={`inline-flex p-1 rounded-xl border ${isDark ? 'border-white/10 bg-[#161124]' : 'border-gray-200 bg-white'}`}>
+                  {([
+                    { id: 'ACTIVE', label: 'Active (Fashion)' },
+                    { id: 'ALL', label: 'All + Archive' },
+                    { id: 'LEGACY', label: 'Legacy Only' },
+                  ] as const).map(scope => (
                     <button
-                        key={range}
-                        onClick={() => setTimeRange(range)}
-                        className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${timeRange === range
-                            ? 'bg-[#7C3AED] text-white shadow-lg shadow-[#7C3AED]/20'
-                            : isDark
-                                ? 'bg-[#2A2A2A] text-[#9C8F7F] hover:bg-[#333333]'
-                                : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                            }`}
+                      key={scope.id}
+                      type="button"
+                      onClick={() => setVerticalScope(scope.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                        verticalScope === scope.id
+                          ? 'bg-[#FCD34D] text-[#110C1D]'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
                     >
-                        {range === 'today' ? 'Today' : range === 'week' ? 'This Week' : 'This Month'}
+                      {scope.label}
                     </button>
-                ))}
+                  ))}
+                </div>
               </div>
               <button
                 onClick={openAnalyticsPrint}

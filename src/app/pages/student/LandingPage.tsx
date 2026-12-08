@@ -169,7 +169,7 @@ function PublicLandingPage() {
         availableLanguage: 'English',
       },
       description:
-        'CalebDeck is an evolving digital brand by IGLOBALS TECHNOLOGY bringing together CalebDeck Fashion, CalebDeck Business for student & independent brands, and the upcoming social gaming experience Caleb Life.',
+        'CalebDeck is a product of iGLOBALS Technology Inc. bringing together CalebDeck Fashion, CalebDeck Business for student & independent brands, and the upcoming social gaming experience Caleb Life.',
     },
     {
       '@type': 'WebSite',
@@ -190,9 +190,9 @@ function PublicLandingPage() {
     <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0B0813] text-[#110C1D] dark:text-[#FAF8F4] transition-colors duration-300 selection:bg-[#7C3AED] selection:text-white">
       <SEO
         title="CalebDeck | Fashion, Business Showcase & Gaming Experiences"
-        description="Discover CalebDeck, an evolving digital brand uniting CalebDeck Fashion, CalebDeck Business for student brands, and Caleb Life. Explore what's live today and what we're building next."
+        description="Discover CalebDeck, a product of iGLOBALS Technology Inc. uniting CalebDeck Fashion, CalebDeck Business for student brands, and Caleb Life. Explore what's live today and what we're building next."
         canonical="https://calebdeck.com/"
-        keywords="CalebDeck, CalebDeck Fashion, CalebDeck Business, Caleb Life, student brand advertising, CalebDeck digital products, IGLOBALS TECHNOLOGY"
+        keywords="CalebDeck, CalebDeck Fashion, CalebDeck Business, Caleb Life, student brand advertising, CalebDeck digital products, iGLOBALS Technology Inc."
         jsonLd={homepageJsonLd}
       />
 
@@ -339,9 +339,13 @@ function PublicLandingPage() {
               animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
               transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
             >
-              <div className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.24em] text-[#7C3AED] dark:text-[#FCD34D]">
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-[0.22em] text-[#7C3AED] dark:text-[#FCD34D]">
                 <span className="inline-block w-8 h-[2px] bg-[#7C3AED] dark:bg-[#FCD34D]" />
                 <span>CalebDeck Evolution</span>
+                <span className="text-[#110C1D]/35 dark:text-white/35">·</span>
+                <span className="text-[#110C1D]/65 dark:text-white/70 tracking-[0.14em]">
+                  {BRAND_CONFIG.attribution}
+                </span>
               </div>
 
               <h1

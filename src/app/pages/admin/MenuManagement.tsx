@@ -527,8 +527,8 @@ export default function MenuManagement() {
 
             {activeTab === 'menu' && (
                 <>
-                    {/* Migration Banner */}
-                    {hasMigrateableItems && (
+                    {/* Migration Banner disabled in read-only archive mode */}
+                    {false && hasMigrateableItems && (
                         <div className={`mb-6 flex items-center justify-between gap-4 p-4 rounded-2xl border-2 ${isDark ? 'bg-yellow-500/5 border-yellow-500/20' : 'bg-yellow-50 border-yellow-200'}`}>
                             <div className="flex items-center gap-3">
                                 <Wrench className="w-5 h-5 text-yellow-500 flex-shrink-0" />
@@ -547,7 +547,7 @@ export default function MenuManagement() {
                     <div className="flex flex-col md:flex-row gap-4 mb-8">
                         <div className="relative flex-1" ref={searchRef}>
                             <Search className={`absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`} />
-                            <input type="text" placeholder="Search menu items..."
+                            <input type="text" placeholder="Search archived menu items..."
                                 className={`w-full pl-12 pr-6 py-4 rounded-xl border-2 transition-all outline-none text-sm ${isDark
                                     ? 'bg-[#2A2A2A] border-[#333333] text-[#FAF9F6] focus:border-[#7C3AED]'
                                     : 'bg-white border-gray-100 text-gray-900 focus:border-[#7C3AED]/30 shadow-sm'}`}
@@ -568,12 +568,9 @@ export default function MenuManagement() {
                                 </div>
                             )}
                         </div>
-                        <Button variant="primary"
-                            onClick={() => { setNewItem(prev => ({ ...prev, cafeteriaId: activeCafeteria, sectionId: activeSection })); setIsAddingItem(true); }}
-                            className="px-8 py-4 rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-xl shadow-[#7C3AED]/20">
-                            <Plus className="w-4 h-4 mr-2" strokeWidth={3} />
-                            Add Item
-                        </Button>
+                        <div className={`inline-flex items-center justify-center px-5 py-3.5 rounded-xl border text-[10px] font-black uppercase tracking-widest ${isDark ? 'bg-amber-500/10 border-amber-500/25 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                            Read-Only Historical Menu
+                        </div>
                     </div>
 
                     {/* Cafeteria & Section Filters */}
@@ -674,23 +671,10 @@ export default function MenuManagement() {
                                             </p>
                                         </div>
 
-                                        <div className="flex gap-2 pt-4 border-t border-dashed border-gray-500/10">
-                                            <Button variant="ghost"
-                                                className={`flex-1 flex gap-2 items-center justify-center py-2.5 rounded-xl font-bold uppercase tracking-[0.15em] text-[10px] ${isDark ? 'bg-[#2A2A2A] text-[#FAF9F6] hover:bg-[#333333]' : 'bg-gray-50 hover:bg-gray-100'}`}
-                                                onClick={() => handleToggleAvailability(item)}>
-                                                {item.isAvailable ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                                                <span className="hidden sm:inline">{item.isAvailable ? 'Unavailable' : 'Available'}</span>
-                                            </Button>
-                                            <Button variant="ghost"
-                                                className={`px-3 py-2.5 rounded-xl transition-all ${isDark ? 'bg-[#2A2A2A] hover:bg-[#7C3AED]/20 text-[#7C3AED]' : 'bg-gray-50 hover:bg-purple-50 text-[#7C3AED]'}`}
-                                                onClick={() => openEditModal(item)}>
-                                                <Pencil className="w-3.5 h-3.5" />
-                                            </Button>
-                                            <Button variant="ghost"
-                                                className={`px-3 py-2.5 rounded-xl transition-all ${isDark ? 'bg-[#2A2A2A] hover:bg-red-500/20' : 'bg-gray-50 hover:bg-red-50'}`}
-                                                onClick={() => handleDeleteItem(item.id)}>
-                                                <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                                            </Button>
+                                        <div className="pt-4 border-t border-dashed border-gray-500/10">
+                                            <div className={`w-full py-2 px-3 rounded-xl text-center text-[10px] font-bold uppercase tracking-wider ${isDark ? 'bg-[#2A2A2A] text-[#9C8F7F]' : 'bg-gray-50 text-gray-500'}`}>
+                                                Archived Menu Record · Read-Only
+                                            </div>
                                         </div>
                                     </div>
                                 </Card>
@@ -776,12 +760,9 @@ export default function MenuManagement() {
                                 </button>
                             ))}
                         </div>
-                        <Button variant="primary"
-                            onClick={() => setIsAddingCombo(true)}
-                            className="px-8 py-4 rounded-xl font-bold text-[10px] uppercase tracking-[0.2em] bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-xl shadow-[#7C3AED]/20">
-                            <Plus className="w-4 h-4 mr-2" strokeWidth={3} />
-                            Add Combo
-                        </Button>
+                        <div className={`inline-flex items-center justify-center px-5 py-3.5 rounded-xl border text-[10px] font-black uppercase tracking-widest ${isDark ? 'bg-amber-500/10 border-amber-500/25 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'}`}>
+                            Read-Only Historical Combos
+                        </div>
                     </div>
 
                     <p className={`text-xs font-bold mb-4 ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>
@@ -835,18 +816,10 @@ export default function MenuManagement() {
                                             </li>
                                         ))}
                                     </ul>
-                                    <div className="flex gap-2 pt-4 border-t border-dashed border-gray-500/10">
-                                        <Button variant="ghost"
-                                            className={`flex-1 flex gap-2 items-center justify-center py-2.5 rounded-xl font-bold uppercase tracking-[0.15em] text-[9px] ${isDark ? 'bg-[#2A2A2A] hover:bg-[#7C3AED]/20 text-[#7C3AED]' : 'bg-gray-50 hover:bg-purple-50 text-[#7C3AED]'}`}
-                                            onClick={() => openEditComboModal(combo)}>
-                                            <Pencil className="w-3.5 h-3.5" />
-                                            <span>Edit</span>
-                                        </Button>
-                                        <Button variant="ghost"
-                                            className={`px-4 py-2.5 rounded-xl transition-all ${isDark ? 'bg-[#2A2A2A] hover:bg-red-500/20' : 'bg-gray-50 hover:bg-red-50'}`}
-                                            onClick={() => handleDeleteCombo(combo.id)}>
-                                            <Trash2 className="w-3.5 h-3.5 text-red-500" />
-                                        </Button>
+                                    <div className="pt-4 border-t border-dashed border-gray-500/10">
+                                        <div className={`w-full py-2 px-3 rounded-xl text-center text-[10px] font-bold uppercase tracking-wider ${isDark ? 'bg-[#2A2A2A] text-[#9C8F7F]' : 'bg-gray-50 text-gray-500'}`}>
+                                            Archived Combo Record · Read-Only
+                                        </div>
                                     </div>
                                 </div>
                             </Card>

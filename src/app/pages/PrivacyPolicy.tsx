@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
           <section>
             <h2 className="text-2xl font-semibold mt-8 mb-4 text-secondary">1. Introduction</h2>
             <p>
-              CalebDeck ("we", "us", "our", or "Company") operates the CalebDeck application. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Service and the choices you have associated with that data.
+              CalebDeck ("we", "us", "our", or "Platform"), a product of iGLOBALS Technology Inc., operates the CalebDeck application and website. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Service and the choices you have associated with that data.
             </p>
           </section>
 

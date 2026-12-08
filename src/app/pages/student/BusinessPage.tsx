@@ -1,15 +1,31 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
 import { Card } from '../../components/design-system/Card';
 import { Button } from '../../components/design-system/Button';
-import { Store, ArrowRight, ArrowLeft, MessageCircle, Lock, Loader2, TrendingUp, Users, Check, Truck, Sparkles } from 'lucide-react';
+import {
+  Store,
+  ArrowRight,
+  ArrowLeft,
+  MessageCircle,
+  Lock,
+  Loader2,
+  TrendingUp,
+  Users,
+  Check,
+  Truck,
+  Sparkles,
+  Gift,
+} from 'lucide-react';
 import { subscribeToPlatformSettings, PlatformSettings } from '../../../services/db';
+import {
+  isFreeCampaignCurrentlyOpen,
+  normalizeBusinessCommercialConfig,
+} from '../../../services/businessModel';
 import SEO from '../../components/SEO';
+import Footer from '../../components/Footer';
 import { Logo } from '../../components/design-system/Logo';
-import { PaperBagHamburger } from '../../components/design-system/PaperBagHamburger';
-import { Link } from 'react-router';
 
 export default function BusinessPage() {
   const { studentTheme } = useTheme();
@@ -29,25 +45,52 @@ export default function BusinessPage() {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  const ONBOARDING_PHONE = '2348072550635'; // CalebDeck Business onboarding line
+  const ONBOARDING_PHONE = '2348072550635';
 
   useEffect(() => {
     const unsub = subscribeToPlatformSettings(setSettings);
     return () => unsub();
   }, []);
 
-  useEffect(() => {
-    if (settings && !plan) {
-      setPlan(`Basic Plan (₦${settings.businessBasicPrice?.toLocaleString() || '2,999'}/month)`);
-    }
-  }, [settings, plan]);
+  const commercialConfig = useMemo(
+    () => normalizeBusinessCommercialConfig(settings?.businessCommercialConfig, settings),
+    [settings]
+  );
 
-  // Persistent vendor login: auto-redirect if already logged in
+  const freeCampaignOpen = useMemo(
+    () => isFreeCampaignCurrentlyOpen(commercialConfig),
+    [commercialConfig]
+  );
+
+  const isPureFreeMode = freeCampaignOpen && !commercialConfig.subscriptionRequired;
+  const activePlans = useMemo(() => {
+    const enabled = commercialConfig.plans.filter((p) => p.isActive);
+    return enabled.length > 0 ? enabled : commercialConfig.plans;
+  }, [commercialConfig.plans]);
+
+  useEffect(() => {
+    if (isPureFreeMode) {
+      setPlan(
+        `${commercialConfig.campaignTitle} (FREE for ${commercialConfig.freeListingDurationMonths} months)`
+      );
+    } else if (activePlans.length > 0) {
+      const first = activePlans[0];
+      setPlan(
+        `${first.name} (₦${first.priceNgn.toLocaleString()}/${first.durationDays >= 300 ? 'year' : 'month'})`
+      );
+    }
+  }, [
+    isPureFreeMode,
+    commercialConfig.campaignTitle,
+    commercialConfig.freeListingDurationMonths,
+    activePlans,
+  ]);
+
   useEffect(() => {
     const storedVendor = localStorage.getItem('calebdeck_vendor');
     if (storedVendor) {
       try {
-        JSON.parse(storedVendor); // validate JSON
+        JSON.parse(storedVendor);
         navigate('/business/dashboard', { replace: true });
       } catch {
         localStorage.removeItem('calebdeck_vendor');
@@ -59,6 +102,12 @@ export default function BusinessPage() {
     e.preventDefault();
     if (!vendorName || !contactPhone) return;
 
+    const offerLine = isPureFreeMode
+      ? `Free ${commercialConfig.freeListingDurationMonths}-Month Listing Campaign (Subscriptions Paused)`
+      : freeCampaignOpen
+        ? `${plan} — starting with ${commercialConfig.freeListingDurationMonths}-Month Free Intro`
+        : plan;
+
     const message = `*CalebDeck Business Application*
 
 *Business Name:* ${vendorName}
@@ -67,12 +116,14 @@ export default function BusinessPage() {
 
 *Contact Name:* ${contactName}
 *Phone Number:* ${contactPhone}
-*Preferred Plan:* ${plan}
+*Selected Offer / Tier:* ${offerLine}
 
-I would like to onboard my business to CalebDeck.`;
+I would like to onboard my business to CalebDeck Business.`;
 
-    const encodedMessage = encodeURIComponent(message);
-    window.open(`https://wa.me/${ONBOARDING_PHONE}?text=${encodedMessage}`, '_blank');
+    window.open(
+      `https://wa.me/${ONBOARDING_PHONE}?text=${encodeURIComponent(message)}`,
+      '_blank'
+    );
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -86,7 +137,7 @@ I would like to onboard my business to CalebDeck.`;
       const response = await fetch('/api/business/vendor-auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: accessCode })
+        body: JSON.stringify({ code: accessCode }),
       });
 
       const result = await response.json();
@@ -95,10 +146,14 @@ I would like to onboard my business to CalebDeck.`;
         throw new Error(result.error || 'Authentication failed');
       }
 
-      // Store in localStorage for persistent login
-      localStorage.setItem('calebdeck_vendor', JSON.stringify(result.data.vendor));
+      localStorage.setItem(
+        'calebdeck_vendor',
+        JSON.stringify({
+          ...result.data.vendor,
+          accessCode: accessCode.trim(),
+        })
+      );
       navigate('/business/dashboard');
-
     } catch (err: any) {
       setAuthError(err.message || 'Invalid access code. Please try again.');
     } finally {
@@ -106,327 +161,471 @@ I would like to onboard my business to CalebDeck.`;
     }
   };
 
-  // Selecting a plan from the pricing cards pre-fills the apply form and
-  // scrolls the user down to it.
   const handleChoosePlan = (planLabel: string) => {
     setPlan(planLabel);
     document.getElementById('apply-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-300 relative pb-20">
-      <SEO 
-        title="CalebDeck Business | Showcase Your Brand to Real Platform Traffic" 
-        description="List your student or independent brand on CalebDeck Business. Reach shoppers across CalebDeck Fashion and our growing Caleb Life community with direct WhatsApp leads and click tracking."
+    <div className="min-h-screen bg-background text-foreground transition-colors duration-300 relative">
+      <SEO
+        title="CalebDeck Business | Showcase Your Student Brand on Campus"
+        description={
+          freeCampaignOpen
+            ? `List your student or independent brand FREE for ${commercialConfig.freeListingDurationMonths} months on CalebDeck Business. Reach shoppers across Fashion, sneakers, gadgets, campus services, and Caleb Life.`
+            : 'List your student or independent brand on CalebDeck Business. Reach shoppers across CalebDeck Fashion and Caleb Life with direct WhatsApp leads and click tracking.'
+        }
         canonical="https://calebdeck.com/business"
       />
 
-      {/* Navigation */}
+      {/* Top Navigation */}
       <nav className="sticky top-0 bg-background/95 backdrop-blur-md z-50 border-b border-border transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {user && (
-              <button onClick={() => navigate(-1)} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
-                <ArrowLeft className="w-6 h-6" />
-              </button>
-            )}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-muted transition-colors"
+              aria-label="Back to CalebDeck"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
             <Link to="/">
               <Logo size="md" />
             </Link>
           </div>
-          <div className="flex items-center gap-4">
-            {!user && (
-              <Link to="/" className="text-sm font-bold hover:text-primary transition-colors">
-                Back to CalebDeck
-              </Link>
-            )}
+          <div className="flex items-center gap-3">
+            <a
+              href="#vendor-login"
+              className="text-xs sm:text-sm font-bold px-4 py-2 rounded-full border border-border hover:border-[#7C3AED] transition-colors"
+            >
+              Vendor Login
+            </a>
           </div>
         </div>
       </nav>
 
       {/* Hero Section */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 pt-16 pb-12 text-center">
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight mb-6 leading-tight">
-          List your business on <br className="hidden sm:block" />
-          <span className="text-primary">CalebDeck.</span>
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-10 text-center">
+        {freeCampaignOpen && (
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#7C3AED]/12 dark:bg-[#FCD34D]/15 text-[#7C3AED] dark:text-[#FCD34D] border border-[#7C3AED]/25 dark:border-[#FCD34D]/30 text-xs font-black uppercase tracking-[0.16em] mb-6">
+            <Gift className="w-3.5 h-3.5" />
+            <span>
+              {commercialConfig.campaignTitle} ·{' '}
+              {commercialConfig.subscriptionRequired ? 'Free Intro Offer' : 'Subscriptions Paused'}
+            </span>
+          </div>
+        )}
+
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight mb-5 leading-[1.06]">
+          {freeCampaignOpen ? (
+            <>
+              List your student brand on <span className="text-[#7C3AED] dark:text-primary">CalebDeck</span> —{' '}
+              <span className="underline decoration-[#FCD34D] decoration-4 underline-offset-4">
+                FREE for {commercialConfig.freeListingDurationMonths}{' '}
+                {commercialConfig.freeListingDurationMonths === 1 ? 'month' : 'months'}.
+              </span>
+            </>
+          ) : (
+            <>
+              List your business on <br className="hidden sm:block" />
+              <span className="text-primary">CalebDeck.</span>
+            </>
+          )}
         </h1>
-        <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
-          Put your products in front of real visitors across the CalebDeck ecosystem — from CalebDeck Fashion shoppers today to the audience coming for Caleb Life. Direct WhatsApp enquiries and transparent click tracking included.
+
+        <p className="text-base sm:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
+          {freeCampaignOpen
+            ? commercialConfig.campaignDescription
+            : 'Put your products in front of real visitors across the CalebDeck ecosystem — from CalebDeck Fashion shoppers today to the audience arriving for Caleb Life. Direct WhatsApp enquiries and transparent click tracking included.'}
         </p>
 
-        <div className="grid sm:grid-cols-3 gap-6 text-left max-w-4xl mx-auto mb-16">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-14">
+          <button
+            type="button"
+            onClick={() =>
+              document.getElementById('apply-form')?.scrollIntoView({ behavior: 'smooth' })
+            }
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-full font-black text-sm bg-[#7C3AED] text-white hover:bg-[#6D28D9] shadow-lg shadow-[#7C3AED]/25 transition-all"
+          >
+            <span>
+              {freeCampaignOpen
+                ? `Start Free (${commercialConfig.freeListingDurationMonths} Months)`
+                : 'Apply to List Your Brand'}
+            </span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+          <a
+            href="#vendor-login"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-full font-bold text-sm bg-card border border-border hover:border-[#7C3AED] transition-colors"
+          >
+            <span>Existing Vendor Portal</span>
+          </a>
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-5 text-left max-w-4xl mx-auto">
           <Card className="p-6 border-border bg-card shadow-sm squircle">
-            <Users className="w-8 h-8 text-primary mb-4" />
-            <h3 className="font-bold text-lg mb-2">Campus Visibility</h3>
-            <p className="text-sm text-muted-foreground">Your catalog appears directly on the CalebDeck homepage for all students to see.</p>
+            <Users className="w-7 h-7 text-[#7C3AED] dark:text-primary mb-3.5" />
+            <h3 className="font-bold text-base mb-1.5">Campus &amp; Platform Reach</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Your products appear directly on CalebDeck where students shop Fashion and discover campus brands.
+            </p>
           </Card>
           <Card className="p-6 border-border bg-card shadow-sm squircle">
-            <MessageCircle className="w-8 h-8 text-primary mb-4" />
-            <h3 className="font-bold text-lg mb-2">Direct Messaging</h3>
-            <p className="text-sm text-muted-foreground">Customers tap "Chat with Vendor" to message your WhatsApp directly with their order.</p>
+            <MessageCircle className="w-7 h-7 text-[#7C3AED] dark:text-primary mb-3.5" />
+            <h3 className="font-bold text-base mb-1.5">Direct WhatsApp Buyers</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Customers tap “Chat with Vendor” and land directly in your WhatsApp with the exact product details.
+            </p>
           </Card>
           <Card className="p-6 border-border bg-card shadow-sm squircle">
-            <TrendingUp className="w-8 h-8 text-primary mb-4" />
-            <h3 className="font-bold text-lg mb-2">Track Referrals</h3>
-            <p className="text-sm text-muted-foreground">Your vendor dashboard tracks exactly how many clicks your products get each month.</p>
+            <TrendingUp className="w-7 h-7 text-[#7C3AED] dark:text-primary mb-3.5" />
+            <h3 className="font-bold text-base mb-1.5">Transparent Click ROI</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Your private Vendor Portal tracks every monthly product tap so you see real buyer demand.
+            </p>
           </Card>
         </div>
       </section>
 
-      {/* Pricing Section */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="text-center max-w-2xl mx-auto mb-4">
-          <p className="text-xs font-black tracking-widest text-primary uppercase mb-3">
-            CalebDeck Business — Vendor Membership
-          </p>
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-4">
-            Choose your plan
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Put your business in front of the campus community. Let CalebDeck help you sell and deliver.
-          </p>
-        </div>
+      {/* Commercial Offer / Plan Section */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        {isPureFreeMode ? (
+          <div className="rounded-[2.25rem] overflow-hidden bg-[#120C22] text-white border border-[#7C3AED]/35 p-7 sm:p-12 shadow-2xl relative">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 right-0 w-80 h-80 rounded-full bg-[#7C3AED]/25 blur-3xl"
+            />
+            <div className="relative z-10 grid lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-7 space-y-4">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-[0.18em] bg-[#FCD34D] text-[#110C1D]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Vendor Subscriptions Currently Paused
+                </span>
+                <h2
+                  className="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight"
+                  style={{ color: '#FFFFFF' }}
+                >
+                  {commercialConfig.campaignHeadline}
+                </h2>
+                <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-xl">
+                  We’re making it effortless for student founders across fashion, sneakers, fragrances, gadgets, and campus services to build real visibility on CalebDeck — zero subscription fee required to get listed.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3 pt-2 text-sm">
+                  {[
+                    `${commercialConfig.freeListingDurationMonths} full months of free product listings`,
+                    'Featured directly in Campus Brands & search',
+                    'Direct WhatsApp customer enquiries (0% commission)',
+                    'Private Vendor Portal with monthly click analytics',
+                  ].map((feat) => (
+                    <div key={feat} className="flex items-center gap-2.5 text-white/90">
+                      <Check className="w-4 h-4 text-[#FCD34D] shrink-0" />
+                      <span>{feat}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-        <div className="grid sm:grid-cols-2 gap-6 lg:gap-8 mt-10">
-          {/* Basic Plan */}
-          <Card className={`p-6 sm:p-8 rounded-3xl border-2 shadow-sm flex flex-col ${isDark ? 'bg-[#1A1A1A] border-[#333333]' : 'bg-white border-gray-100'}`}>
-            <div className="mb-6">
-              <h3 className="text-xl font-black mb-1">Basic</h3>
-              <p className="text-sm text-muted-foreground font-medium mb-4">
-                Get your business on CalebDeck and start reaching campus customers.
-              </p>
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-black">₦{settings?.businessBasicPrice?.toLocaleString() || '2,999'}</span>
-                <span className="text-sm text-muted-foreground font-bold">/month</span>
+              <div className="lg:col-span-5">
+                <div className="rounded-3xl bg-white/[0.06] border border-white/15 p-6 sm:p-7 space-y-5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest text-[#FCD34D]">
+                        Founder Onboarding Offer
+                      </p>
+                      <div className="flex items-baseline gap-2.5 mt-1">
+                        <span className="text-4xl sm:text-5xl font-black text-white">₦0</span>
+                        <span className="text-sm text-white/70 font-semibold">
+                          for {commercialConfig.freeListingDurationMonths}{' '}
+                          {commercialConfig.freeListingDurationMonths === 1 ? 'month' : 'months'}
+                        </span>
+                      </div>
+                    </div>
+                    {activePlans[0] && (
+                      <span className="text-xs text-white/45 line-through font-mono">
+                        ₦{activePlans[0].priceNgn.toLocaleString()}/mo
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-white/70 leading-relaxed">
+                    You manage your own customer orders and campus handoff directly over WhatsApp while CalebDeck drives discovery.
+                  </p>
+
+                  <Button
+                    type="button"
+                    onClick={() =>
+                      handleChoosePlan(
+                        `${commercialConfig.campaignTitle} (FREE for ${commercialConfig.freeListingDurationMonths} months)`
+                      )
+                    }
+                    className="w-full py-4 rounded-2xl font-black text-sm bg-[#FCD34D] text-[#110C1D] hover:bg-[#FDE047] border-none"
+                  >
+                    Claim Free {commercialConfig.freeListingDurationMonths}-Month Listing{' '}
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                </div>
               </div>
             </div>
-
-            <ul className="space-y-3 mb-6 flex-1">
-              {[
-                'Business profile on CalebDeck Business',
-                'Product & service listings',
-                'Visibility to the campus community',
-                'Receive customer orders through CalebDeck',
-                'Manage your incoming orders',
-                'CalebDeck vendor support',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-3 text-sm">
-                  <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className={`flex items-start gap-2 text-xs text-muted-foreground p-3 rounded-xl mb-6 ${isDark ? 'bg-[#2A2A2A]' : 'bg-gray-50'}`}>
-              <Truck className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                You manage delivery of your own orders. If your product isn't already available on campus, you're responsible for bringing it to campus for fulfillment.
-              </span>
-            </div>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => handleChoosePlan(`Basic Plan (₦${settings?.businessBasicPrice?.toLocaleString() || '2,999'}/month)`)}
-              className={`w-full font-bold py-4 ${isDark ? 'bg-[#333333] text-white hover:bg-[#444444]' : 'bg-gray-200 text-gray-900 hover:bg-gray-300'}`}
-            >
-              Choose Basic <ArrowRight className="w-5 h-5 ml-2" />
-            </Button>
-          </Card>
-
-          {/* Premium Plan */}
-          <Card className="p-6 sm:p-8 rounded-3xl border-2 border-primary shadow-lg shadow-primary/10 flex flex-col relative bg-card">
-            <div className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center gap-1">
-              <Sparkles className="w-3 h-3" /> Most support
-            </div>
-
-            <div className="mb-6">
-              <h3 className="text-xl font-black mb-1">Premium</h3>
-              <p className="text-sm text-muted-foreground font-medium mb-4">
-                Everything in Basic — plus personalized campus delivery support.
+          </div>
+        ) : (
+          <>
+            <div className="text-center max-w-2xl mx-auto mb-8">
+              <p className="text-xs font-black tracking-widest text-[#7C3AED] dark:text-primary uppercase mb-2">
+                CalebDeck Business — Vendor Plans
               </p>
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-black">₦{settings?.businessPremiumPrice?.toLocaleString() || '4,999'}</span>
-                <span className="text-sm text-muted-foreground font-bold">/month</span>
-              </div>
+              <h2 className="text-3xl sm:text-4xl font-black tracking-tight mb-3">
+                Choose your listing plan
+              </h2>
+              <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                {freeCampaignOpen
+                  ? `New vendors start with ${commercialConfig.freeListingDurationMonths} month(s) free before standard plan rates apply.`
+                  : 'Put your business in front of the CalebDeck community with tracked WhatsApp buyer leads.'}
+              </p>
             </div>
 
-            <ul className="space-y-3 mb-6 flex-1">
-              {[
-                'Everything in Basic',
-                'Personalized delivery support',
-                'Assigned CalebDeck delivery agent',
-                'Delivery coordination for your campus orders',
-                'Less time spent arranging deliveries',
-                'Dedicated support for delivery needs',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-3 text-sm">
-                  <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex items-start gap-2 text-xs text-muted-foreground p-3 rounded-xl mb-6 bg-primary/5">
-              <Truck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
-              <span>
-                Once your product is available on campus, CalebDeck supports delivery through your assigned delivery agent.
-              </span>
-            </div>
-
-            <Button
-              type="button"
-              onClick={() => handleChoosePlan(`Premium Plan (₦${settings?.businessPremiumPrice?.toLocaleString() || '4,999'}/month)`)}
-              className="
-              w-full
-              font-bold
-              py-4
-              !bg-gray-200
-              !text-gray-900
-              border-2
-              border-[#FCD34D]
-              hover:!bg-[#FCD34D]
-              hover:!text-white
-              transition-colors
-              duration-300
-            "
+            <div
+              className={`grid gap-6 ${
+                activePlans.length >= 3 ? 'md:grid-cols-3' : 'sm:grid-cols-2 max-w-4xl mx-auto'
+              }`}
             >
-              Choose Premium <ArrowRight className="w-5 h-5 ml-2" />
-            </Button>
-          </Card>
-        </div>
+              {activePlans.map((p, idx) => {
+                const isHighlighted = Boolean(p.badge) || idx === 1;
+                const periodLabel =
+                  p.durationDays >= 300
+                    ? '/year'
+                    : p.durationDays === 30
+                      ? '/month'
+                      : `/${p.durationDays} days`;
+                const planLabel = `${p.name} (₦${p.priceNgn.toLocaleString()}${periodLabel})`;
 
-        {/* The difference, simply */}
-        <div className="grid sm:grid-cols-2 gap-6 mt-10">
-          <Card className="p-6 border-border bg-card shadow-sm squircle">
-            <h4 className="font-black text-sm uppercase tracking-wide text-primary mb-3">The difference, simply</h4>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              <span className="font-bold text-foreground">Basic</span> — you sell, you manage delivery.
-              <br />
-              <span className="font-bold text-foreground">Premium</span> — you sell, CalebDeck supports delivery.
-            </p>
-          </Card>
-          <Card className="p-6 border-border bg-card shadow-sm squircle">
-            <h4 className="font-black text-sm uppercase tracking-wide text-primary mb-3">Who should choose what</h4>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Choose <span className="font-bold text-foreground">Basic</span> if you already have a reliable way to fulfill and deliver campus orders.
-              <br />
-              Choose <span className="font-bold text-foreground">Premium</span> if you want to focus on your business while CalebDeck helps coordinate campus delivery.
-            </p>
-          </Card>
-        </div>
+                return (
+                  <Card
+                    key={p.id}
+                    className={`p-6 sm:p-8 rounded-3xl border-2 flex flex-col relative ${
+                      isHighlighted
+                        ? 'border-primary shadow-lg shadow-primary/10 bg-card'
+                        : isDark
+                          ? 'bg-[#1A1A1A] border-[#333333]'
+                          : 'bg-white border-gray-200'
+                    }`}
+                  >
+                    {p.badge && (
+                      <div className="absolute -top-3 left-6 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-black flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" /> {p.badge}
+                      </div>
+                    )}
 
-        {/* Campus availability requirement */}
-        <div className={`mt-6 p-5 rounded-2xl border text-sm text-muted-foreground leading-relaxed ${isDark ? 'bg-[#1A1A1A] border-[#333333]' : 'bg-gray-50 border-gray-200'}`}>
-          <span className="font-black text-foreground">Campus availability requirement: </span>
-          Your products must be available on campus. If they aren't currently, you're responsible for getting them to campus before CalebDeck can fulfill customer orders.
-        </div>
+                    <div className="mb-6">
+                      <h3 className="text-xl font-black mb-1">{p.name}</h3>
+                      <p className="text-sm text-muted-foreground font-medium mb-4">
+                        {p.description}
+                      </p>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-black">
+                          ₦{p.priceNgn.toLocaleString()}
+                        </span>
+                        <span className="text-sm text-muted-foreground font-bold">
+                          {periodLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    <ul className="space-y-2.5 mb-6 flex-1">
+                      {p.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2.5 text-sm">
+                          <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {p.deliverySupportNote && (
+                      <div className="flex items-start gap-2 text-xs text-muted-foreground p-3 rounded-xl mb-6 bg-muted/50">
+                        <Truck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
+                        <span>{p.deliverySupportNote}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="button"
+                      variant={isHighlighted ? 'primary' : 'secondary'}
+                      onClick={() => handleChoosePlan(planLabel)}
+                      className="w-full font-bold py-3.5"
+                    >
+                      Select {p.name} <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
+                  </Card>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
-      {/* Forms Section */}
-      <section id="apply-form" className="max-w-6xl mx-auto px-4 sm:px-6">
+      {/* Onboarding & Vendor Portal Login Forms */}
+      <section id="apply-form" className="max-w-6xl mx-auto px-4 sm:px-6 pb-20 scroll-mt-24">
         <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-start">
-          
           {/* Apply Form */}
-          <Card className={`p-6 sm:p-8 sm:rounded-3xl border-2 shadow-lg ${isDark ? 'bg-[#1A1A1A] border-[#333333]' : 'bg-white border-gray-100'}`}>
-            <div className="flex items-center gap-3 mb-8">
-              <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                <Store className="w-6 h-6 text-primary" />
+          <Card
+            className={`p-6 sm:p-8 rounded-3xl border-2 shadow-lg ${
+              isDark ? 'bg-[#1A1A1A] border-[#333333]' : 'bg-white border-gray-100'
+            }`}
+          >
+            <div className="flex items-center gap-3 mb-7">
+              <div className="w-12 h-12 rounded-2xl bg-[#7C3AED]/12 text-[#7C3AED] dark:bg-primary/15 dark:text-primary flex items-center justify-center">
+                <Store className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-2xl font-black">Get Started</h2>
-                <p className="text-sm text-muted-foreground font-medium">Apply to list your business</p>
+                <h2 className="text-2xl font-black">
+                  {isPureFreeMode ? 'List Your Products Free' : 'Get Started'}
+                </h2>
+                <p className="text-sm text-muted-foreground font-medium">
+                  {isPureFreeMode
+                    ? `${commercialConfig.freeListingDurationMonths} months free · No subscription payment required`
+                    : 'Apply to list your business on CalebDeck'}
+                </p>
               </div>
             </div>
 
-            <form onSubmit={handleApply} className="space-y-5">
+            <form onSubmit={handleApply} className="space-y-4">
               <div>
-                <label className="block text-sm font-bold mb-2">Business Name</label>
+                <label className="block text-sm font-bold mb-1.5">Business Name</label>
                 <input
                   type="text"
                   required
                   value={vendorName}
-                  onChange={e => setVendorName(e.target.value)}
-                  placeholder="e.g. ScentByKels"
-                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
+                  onChange={(e) => setVendorName(e.target.value)}
+                  placeholder="e.g. ScentByKels, KicksByTobi"
+                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${
+                    isDark
+                      ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                      : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-bold mb-2">Category Tag</label>
+                <label className="block text-sm font-bold mb-1.5">Category</label>
                 <input
                   type="text"
                   required
                   value={categoryTag}
-                  onChange={e => setCategoryTag(e.target.value)}
-                  placeholder="e.g. Perfume, Jewelry, Accessories (No Food/Fashion)"
-                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
+                  onChange={(e) => setCategoryTag(e.target.value)}
+                  placeholder="e.g. Fashion, Sneakers, Gadgets, Perfumes, Campus Services"
+                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${
+                    isDark
+                      ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                      : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                  }`}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-bold mb-2">What do you sell?</label>
+                <label className="block text-sm font-bold mb-1.5">What do you offer?</label>
                 <textarea
                   required
                   rows={2}
                   value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder="Brief description of your products..."
-                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none resize-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Tell customers what you sell or the campus service you run..."
+                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none resize-none transition-all ${
+                    isDark
+                      ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                      : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                  }`}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-bold mb-2">Your Name</label>
+                  <label className="block text-sm font-bold mb-1.5">Founder Name</label>
                   <input
                     type="text"
                     required
                     value={contactName}
-                    onChange={e => setContactName(e.target.value)}
-                    className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
+                    onChange={(e) => setContactName(e.target.value)}
+                    className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${
+                      isDark
+                        ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                        : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                    }`}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-bold mb-2">WhatsApp No.</label>
+                  <label className="block text-sm font-bold mb-1.5">WhatsApp Number</label>
                   <input
                     type="tel"
                     required
                     value={contactPhone}
-                    onChange={e => setContactPhone(e.target.value)}
+                    onChange={(e) => setContactPhone(e.target.value)}
                     placeholder="080..."
-                    className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
+                    className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${
+                      isDark
+                        ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                        : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                    }`}
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-bold mb-2">Select Plan</label>
-                <select
-                  value={plan}
-                  onChange={e => setPlan(e.target.value)}
-                  className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary' : 'border-gray-200 bg-gray-50 focus:border-primary/50'}`}
-                >
-                  <option value={`Basic Plan (₦${settings?.businessBasicPrice?.toLocaleString() || '2,999'}/month)`}>Basic Plan — ₦{settings?.businessBasicPrice?.toLocaleString() || '2,999'}/month</option>
-                  <option value={`Premium Plan (₦${settings?.businessPremiumPrice?.toLocaleString() || '4,999'}/month)`}>Premium Plan — ₦{settings?.businessPremiumPrice?.toLocaleString() || '4,999'}/month</option>
-                </select>
-              </div>
+              {isPureFreeMode ? (
+                <div className="rounded-xl p-3.5 bg-emerald-500/10 border border-emerald-500/25 text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+                  <span>Selected Offer: {commercialConfig.campaignTitle}</span>
+                  <span className="font-black uppercase">₦0 / {commercialConfig.freeListingDurationMonths} Mo</span>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-sm font-bold mb-1.5">Select Plan</label>
+                  <select
+                    value={plan}
+                    onChange={(e) => setPlan(e.target.value)}
+                    className={`w-full px-4 py-3 rounded-xl border-2 outline-none transition-all ${
+                      isDark
+                        ? 'border-[#333333] bg-[#2A2A2A] focus:border-primary'
+                        : 'border-gray-200 bg-gray-50 focus:border-[#7C3AED]'
+                    }`}
+                  >
+                    {activePlans.map((p) => {
+                      const period = p.durationDays >= 300 ? 'year' : 'month';
+                      const label = `${p.name} (₦${p.priceNgn.toLocaleString()}/${period})`;
+                      return (
+                        <option key={p.id} value={label}>
+                          {p.name} — ₦{p.priceNgn.toLocaleString()}/{period}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
 
-              <Button type="submit" variant="primary" className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-4 mt-2 shadow-lg shadow-primary/20">
-                Apply via WhatsApp <MessageCircle className="w-5 h-5 ml-2" />
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-black py-4 mt-2 shadow-lg shadow-primary/20"
+              >
+                {isPureFreeMode ? 'Submit Free Listing Request' : 'Apply via WhatsApp'}{' '}
+                <MessageCircle className="w-5 h-5 ml-2" />
               </Button>
             </form>
           </Card>
 
-          {/* Login Form */}
-          <Card className={`p-6 sm:p-8 sm:rounded-3xl border-2 shadow-sm ${isDark ? 'bg-[#222222] border-[#333333]' : 'bg-gray-50 border-gray-200'}`}>
-            <div className="flex items-center gap-3 mb-8">
+          {/* Vendor Login Form */}
+          <Card
+            id="vendor-login"
+            className={`p-6 sm:p-8 rounded-3xl border-2 shadow-sm scroll-mt-24 ${
+              isDark ? 'bg-[#222222] border-[#333333]' : 'bg-gray-50 border-gray-200'
+            }`}
+          >
+            <div className="flex items-center gap-3 mb-7">
               <div className="w-12 h-12 rounded-2xl bg-muted border border-border flex items-center justify-center">
                 <Lock className={`w-6 h-6 ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`} />
               </div>
               <div>
-                <h2 className="text-2xl font-black">Vendor Access</h2>
-                <p className="text-sm text-muted-foreground font-medium">For approved businesses</p>
+                <h2 className="text-2xl font-black">Vendor Portal</h2>
+                <p className="text-sm text-muted-foreground font-medium">
+                  Track product clicks &amp; listing status
+                </p>
               </div>
             </div>
 
@@ -437,9 +636,13 @@ I would like to onboard my business to CalebDeck.`;
                   type="text"
                   required
                   value={accessCode}
-                  onChange={e => setAccessCode(e.target.value)}
+                  onChange={(e) => setAccessCode(e.target.value)}
                   placeholder="XXXX-XXXX-XXXX"
-                  className={`w-full px-4 py-4 text-center tracking-widest font-mono text-lg rounded-xl border-2 outline-none transition-all ${isDark ? 'border-[#333333] bg-[#1A1A1A] focus:border-primary' : 'border-gray-200 bg-white focus:border-primary/50'}`}
+                  className={`w-full px-4 py-4 text-center tracking-widest font-mono text-lg rounded-xl border-2 outline-none transition-all ${
+                    isDark
+                      ? 'border-[#333333] bg-[#1A1A1A] focus:border-primary'
+                      : 'border-gray-200 bg-white focus:border-[#7C3AED]'
+                  }`}
                 />
               </div>
 
@@ -449,28 +652,38 @@ I would like to onboard my business to CalebDeck.`;
                 </div>
               )}
 
-              <Button type="submit" variant="secondary" disabled={isAuthenticating || !accessCode} className={`w-full font-bold py-4 ${isDark ? 'bg-[#333333] text-white hover:bg-[#444444]' : 'bg-gray-200 text-gray-900 hover:bg-gray-300'}`}>
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={isAuthenticating || !accessCode}
+                className={`w-full font-bold py-4 ${
+                  isDark
+                    ? 'bg-[#333333] text-white hover:bg-[#444444]'
+                    : 'bg-gray-200 text-gray-900 hover:bg-gray-300'
+                }`}
+              >
                 {isAuthenticating ? (
-                  <><Loader2 className="w-5 h-5 animate-spin mr-2" /> Authenticating...</>
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin mr-2" /> Authenticating...
+                  </>
                 ) : (
-                  <>Access Dashboard <ArrowRight className="w-5 h-5 ml-2" /></>
+                  <>
+                    Access Vendor Dashboard <ArrowRight className="w-5 h-5 ml-2" />
+                  </>
                 )}
               </Button>
             </form>
 
             <div className="mt-8 pt-6 border-t border-border/50 text-center">
               <p className="text-sm text-muted-foreground">
-                Lost your access code? Contact CalebDeck support to regenerate it.
+                Lost your access code? Reach CalebDeck support on WhatsApp to regenerate it.
               </p>
             </div>
           </Card>
         </div>
       </section>
 
-      {/* Footer tagline */}
-      <p className="text-center text-xs text-muted-foreground font-bold tracking-wide mt-16">
-        Connecting campus businesses with the campus community.
-      </p>
+      <Footer />
     </div>
   );
 }

@@ -813,6 +813,7 @@ export interface PlatformSettings {
     fashionRatePerDelivery?: number; // flat rider rate per fashion order
     businessBasicPrice?: number;
     businessPremiumPrice?: number;
+    businessCommercialConfig?: import('./businessModel').BusinessCommercialConfig;
     isAcceptingOrders?: boolean;
     isFoodOrderingClosed?: boolean;
     /** Admin-configured operating weekdays in Africa/Lagos (0=Sun..6=Sat). Defaults to [5, 6, 0] (Fri–Sun). */

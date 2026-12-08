@@ -606,7 +606,7 @@ export default function Profile() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">You haven't used any iGLOBALS products yet.</p>
+                <p className="text-sm text-muted-foreground">You haven't used any iGLOBALS Technology Inc. products yet.</p>
               )}
             </Card>
 

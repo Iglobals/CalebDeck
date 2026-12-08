@@ -770,7 +770,7 @@ export default function CalebNet() {
     <div className="min-h-screen bg-background text-foreground">
       <SEO
         title="CalebNet - Student Data and Airtime | CalebDeck"
-        description="Buy affordable data plans and airtime for MTN, Airtel, Glo, and 9Mobile with CalebNet. A digital service of CalebDeck, powered by IGLOBALS TECHNOLOGY."
+        description="Buy affordable data plans and airtime for MTN, Airtel, Glo, and 9Mobile with CalebNet. A digital service of CalebDeck — a product of iGLOBALS Technology Inc."
         canonical="https://calebdeck.com/calebnet"
         keywords="CalebNet, student data plans, Caleb University airtime, MTN data, Airtel data, Glo data, 9mobile data"
       />

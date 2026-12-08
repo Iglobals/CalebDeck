@@ -110,7 +110,7 @@ export const DiscontinuedServicePage: React.FC<DiscontinuedServicePageProps> = (
       </main>
 
       <footer className="max-w-3xl w-full mx-auto text-center text-xs text-gray-400 dark:text-gray-500">
-        © {new Date().getFullYear()} CalebDeck · An IGLOBALS TECHNOLOGY Brand
+        © {new Date().getFullYear()} CalebDeck · A product of iGLOBALS Technology Inc.
       </footer>
     </div>
   );

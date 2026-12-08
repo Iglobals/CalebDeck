@@ -59,7 +59,7 @@ export default function LearnMore() {
             From everyday campus logistics to focused digital products.
           </h1>
           <p className="text-lg sm:text-xl text-[#121212]/72 dark:text-[#FAF9F6]/72 leading-relaxed">
-            {BRAND_CONFIG.name} was founded under {BRAND_CONFIG.parentCompany} with a straightforward belief: thoughtful software should solve real problems and connect naturally with the people who use it.
+            {BRAND_CONFIG.name} — a product of {BRAND_CONFIG.parentCompany} — was built with a straightforward belief: thoughtful software should solve real problems and connect naturally with the people who use it.
           </p>
         </section>
 

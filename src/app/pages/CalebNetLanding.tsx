@@ -27,7 +27,7 @@ export default function CalebNetLanding() {
     <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
       <SEO
         title="CalebNet — Cheap Student Data & Airtime Plans | CalebDeck"
-        description="CalebNet is the affordable data and airtime service by CalebDeck. Buy discounted plans for MTN, Airtel, Glo, and 9Mobile. Powered by IGLOBALS TECHNOLOGY."
+        description="CalebNet is the affordable data and airtime service by CalebDeck. Buy discounted plans for MTN, Airtel, Glo, and 9Mobile. A product of iGLOBALS Technology Inc."
         canonical="https://calebdeck.com/calebnet-info"
         jsonLd={{
           '@type': 'Service',
@@ -134,7 +134,7 @@ export default function CalebNetLanding() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 md:py-24">
         <h2 className="text-2xl sm:text-4xl font-black tracking-tight mb-6">Part of the CalebDeck Ecosystem</h2>
         <p className="text-lg text-muted-foreground leading-relaxed max-w-3xl mb-10">
-          CalebNet is one of the digital services under <strong>CalebDeck</strong>, the smart campus platform built for Caleb University students. CalebDeck also offers <strong>food delivery</strong> from campus cafeterias and <strong>CalebDeck Mart</strong> for groceries and essentials. All products are developed by <strong>IGLOBALS TECHNOLOGY</strong>.
+          CalebNet is one of the digital services under <strong>CalebDeck</strong>, a product of <strong>iGLOBALS Technology Inc.</strong>
         </p>
         <div className="flex flex-wrap gap-4">
           <Link to="/">
@@ -171,7 +171,7 @@ export default function CalebNetLanding() {
             <Link to="/support" className="text-muted-foreground hover:text-secondary transition-colors">Support</Link>
           </div>
           <a href="https://iglobalstech.com.ng" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-secondary transition-colors font-semibold">
-            A product of <span className="font-black">IGLOBALS TECHNOLOGY</span>
+            A product of <span className="font-black">iGLOBALS Technology Inc.</span>
           </a>
         </div>
       </footer>

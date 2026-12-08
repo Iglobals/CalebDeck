@@ -34,7 +34,7 @@ export default function Footer() {
               <span className="text-[#FCD34D] font-medium">{PRODUCTS_CONFIG.gaming.name}</span>.
             </p>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C4B5FD]">
-              {BRAND_CONFIG.parentCompany}
+              {BRAND_CONFIG.attribution}
             </p>
           </div>
 
@@ -103,7 +103,14 @@ export default function Footer() {
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/45">
           <p>© {new Date().getFullYear()} {BRAND_CONFIG.name}. All rights reserved.</p>
-          <p>Built by {BRAND_CONFIG.parentCompany}</p>
+          <a
+            href={BRAND_CONFIG.parentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white/80 transition-colors"
+          >
+            {BRAND_CONFIG.attribution}
+          </a>
         </div>
       </div>
     </footer>

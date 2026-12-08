@@ -8,7 +8,8 @@
 
 export const BRAND_CONFIG = {
   name: 'CalebDeck',
-  parentCompany: 'IGLOBALS TECHNOLOGY',
+  parentCompany: 'iGLOBALS Technology Inc.',
+  attribution: 'A product of iGLOBALS Technology Inc.',
   parentUrl: 'https://iglobalstech.com.ng',
   siteUrl: 'https://calebdeck.com',
   supportPhoneDisplay: '0807 255 0635',
