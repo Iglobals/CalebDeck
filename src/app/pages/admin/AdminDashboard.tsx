@@ -1,669 +1,804 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { collection, onSnapshot, query } from 'firebase/firestore';
+import { format, isToday, isYesterday } from 'date-fns';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Archive,
+  CalendarClock,
+  Gamepad2,
+  Gift,
+  Package,
+  Settings,
+  Shirt,
+  ShoppingBag,
+  Store,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/design-system/Card';
 import { Badge } from '../../components/design-system/Badge';
 import { Button } from '../../components/design-system/Button';
+import { db } from '../../../services/firebase';
 import {
-  ShoppingBag,
-  DollarSign,
-  TrendingUp,
-  Package,
-  CheckCircle,
-  Users,
-  Truck,
-  AlertTriangle,
-  User,
-  Zap,
-  X
-} from 'lucide-react';
-import { subscribeToAllOrders, subscribeToRiders, subscribeToAllHostels, dispatchBatch, Rider, Hostel, subscribeToPlatformSettings, updatePlatformSettings, PlatformSettings, orderMatchesHostel, subscribeTodayBatchDays, BatchDay } from '../../../services/db';
-import { resolveOrderHostelInfo } from '../../../services/hostels';
+  getRecentOrderHistory,
+  subscribeToAllOrders,
+  subscribeToPlatformSettings,
+  PlatformSettings,
+} from '../../../services/db';
+import { subscribeToFashionItems, FashionItem } from '../../../services/fashion';
+import {
+  DEFAULT_FASHION_BATCH_CONFIG,
+  formatArrivalDate,
+  formatFashionCountdown,
+  getFashionBatchState,
+} from '../../../services/fashionBatch';
+import {
+  BusinessProduct,
+  BusinessReferral,
+  BusinessVendor,
+  subscribeToAllReferrals,
+  subscribeToBusinessProducts,
+  subscribeToBusinessVendors,
+} from '../../../services/business';
+import {
+  describeCommercialMode,
+  evaluateVendorEntitlement,
+  normalizeBusinessCommercialConfig,
+} from '../../../services/businessModel';
 import { resolveOrderVertical } from '../../../services/orderVertical';
-import { resolveDeliveryFee } from '../../../services/orderFees';
-import { getFoodDeliveryAvailability } from '../../../services/foodSchedule';
+import { PRODUCTS_CONFIG } from '../../../config/brand';
 import { useTheme } from '../../../context/ThemeContext';
-import { isToday, isYesterday, format } from 'date-fns';
-import { BatchOrderInfo, resolveOrderBatchInfo } from '../../components/BatchOrderInfo';
+
+const ACTIVE_ORDER_STATUSES = new Set([
+  'PAID',
+  'ORDER_PLACED',
+  'BATCH_ACTIVE',
+  'BATCH_CLOSED',
+  'CONSOLIDATED',
+  'CONSOLIDATING',
+  'PROCUREMENT',
+  'PROCUREMENT_IN_PROGRESS',
+  'ARRIVING_AT_CAMPUS',
+  'READY_FOR_DELIVERY',
+  'OUT_FOR_DELIVERY',
+  'ON_THE_WAY',
+  'DELIVERED',
+]);
 
 export default function AdminDashboard() {
   const { adminTheme } = useTheme();
-  const [orders, setOrders] = useState<any[]>([]);
-  const [riders, setRiders] = useState<Rider[]>([]);
-  const [hostels, setHostels] = useState<Hostel[]>([]);
+  const isDark = adminTheme === 'dark';
+
+  const [todayOrders, setTodayOrders] = useState<any[]>([]);
+  const [recentHistory, setRecentHistory] = useState<any[]>([]);
+  const [fashionItems, setFashionItems] = useState<FashionItem[]>([]);
+  const [vendors, setVendors] = useState<BusinessVendor[]>([]);
+  const [businessProducts, setBusinessProducts] = useState<BusinessProduct[]>([]);
+  const [referrals, setReferrals] = useState<BusinessReferral[]>([]);
+  const [userStats, setUserStats] = useState({ count: 0, totalWallet: 0 });
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings | null>(null);
-  const [dispatchingHostel, setDispatchingHostel] = useState<string | null>(null);
-  const [emergencyCard, setEmergencyCard] = useState<any | null>(null);
-  const [batchDays, setBatchDays] = useState<BatchDay[]>([]);
   const [loading, setLoading] = useState(true);
-  const autoDispatchingRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    let loaded = 0;
-    const checkLoaded = () => { loaded++; if (loaded >= 4) setLoading(false); };
-    const unsub = subscribeToAllOrders((data) => { setOrders(data); checkLoaded(); });
-    const unsubRiders = subscribeToRiders((data) => { setRiders(data); checkLoaded(); });
-    const unsubHostels = subscribeToAllHostels((data) => { setHostels(data); checkLoaded(); });
-    const unsubBatches = subscribeTodayBatchDays((data) => { setBatchDays(data); checkLoaded(); });
-    const unsubPlatform = subscribeToPlatformSettings((data) => setPlatformSettings(data));
-    return () => { unsub(); unsubRiders(); unsubHostels(); unsubBatches(); unsubPlatform(); };
+    let resolved = 0;
+    const markReady = () => {
+      resolved++;
+      if (resolved >= 3) setLoading(false);
+    };
+
+    const unsubToday = subscribeToAllOrders((data) => {
+      setTodayOrders(data);
+      markReady();
+    });
+    const unsubFashion = subscribeToFashionItems((items) => {
+      setFashionItems(items);
+      markReady();
+    });
+    const unsubVendors = subscribeToBusinessVendors((list) => {
+      setVendors(list);
+      markReady();
+    });
+    const unsubBizProds = subscribeToBusinessProducts(setBusinessProducts);
+    const unsubRefs = subscribeToAllReferrals(setReferrals);
+    const unsubPlatform = subscribeToPlatformSettings(setPlatformSettings);
+
+    const unsubUsers = onSnapshot(
+      query(collection(db, 'users')),
+      (snap) => {
+        let walletSum = 0;
+        snap.forEach((d) => {
+          walletSum += Number(d.data()?.walletBalance || 0);
+        });
+        setUserStats({ count: snap.size, totalWallet: walletSum });
+      },
+      () => {}
+    );
+
+    getRecentOrderHistory(30, 200)
+      .then((hist) => setRecentHistory(hist))
+      .catch(() => setRecentHistory([]));
+
+    return () => {
+      unsubToday();
+      unsubFashion();
+      unsubVendors();
+      unsubBizProds();
+      unsubRefs();
+      unsubPlatform();
+      unsubUsers();
+    };
   }, []);
 
-  const parseDate = (d: any) => d?.seconds ? new Date(d.seconds * 1000) : d ? new Date(d) : null;
-  const getOrderAmount = (order: any) => order.totalAmount ?? order.total ?? 0;
-  const isFoodVertical = (order: any) => resolveOrderVertical(order) === 'FOOD';
-  const getOrderDeliveryFee = (order: any) => {
-    if (typeof order.deliveryFee === 'number') return order.deliveryFee;
-    if (typeof order.breakdown?.delivery === 'number') return order.breakdown.delivery;
-    return resolveDeliveryFee(order, platformSettings).deliveryFee;
-  };
-  const getOrderItemCount = (order: any) => {
-    if (order.type === 'combo') return order.quantity || 1;
-    if (order.type === 'mart') return (order.items || []).reduce((sum: number, item: any) => sum + (item.quantity || 1), 0);
-    return order.plates?.length || 0;
-  };
-  const getOrderItemLabel = (order: any) => {
-    if (order.type === 'combo') return `${order.quantity || 1} Combos`;
-    if (order.type === 'mart') {
-      const count = getOrderItemCount(order);
-      return `${count} Mart item${count === 1 ? '' : 's'}`;
-    }
-    if (order.type === 'fashion' || order.orderType === 'FASHION') {
-      const count = (order.items || []).reduce((sum: number, item: any) => sum + (item.quantity || 1), 0);
-      return `${count} Fashion item${count === 1 ? '' : 's'}`;
-    }
-    return `${order.plates?.length || 0} Plates`;
+  const parseDate = (d: any): Date | null => {
+    if (!d) return null;
+    if (typeof d.toDate === 'function') return d.toDate();
+    if (typeof d.seconds === 'number') return new Date(d.seconds * 1000);
+    const parsed = new Date(d);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
   };
 
   const formatOrderTime = (d: any) => {
     const date = parseDate(d);
-    if (!date) return 'N/A';
-    if (isToday(date)) return 'Today ' + format(date, 'h:mm a');
-    if (isYesterday(date)) return 'Yesterday ' + format(date, 'h:mm a');
+    if (!date) return '—';
+    if (isToday(date)) return `Today, ${format(date, 'h:mm a')}`;
+    if (isYesterday(date)) return `Yesterday, ${format(date, 'h:mm a')}`;
     return format(date, 'MMM d, h:mm a');
   };
 
-  const isDark = adminTheme === 'dark';
-  const today = new Date().toLocaleDateString();
-  const revenueStatuses = ['PAID', 'OUT_FOR_DELIVERY', 'ON_THE_WAY', 'PREPARING', 'DELIVERED', 'CONSOLIDATING', 'PROCUREMENT', 'ARRIVING_AT_CAMPUS', 'READY_FOR_DELIVERY'];
-
-  const todayPaidOrders = orders.filter(o => {
-    if (!o.createdAt || !revenueStatuses.includes(o.status)) return false;
-    const date = o.createdAt.seconds ? new Date(o.createdAt.seconds * 1000) : new Date(o.createdAt);
-    return date.toLocaleDateString() === today;
-  });
-
-  const recentOrders = orders.filter(o => {
-    const d = parseDate(o.createdAt);
-    if (!d || d.toLocaleDateString() !== today) return false;
-    return revenueStatuses.includes(o.status);
-  });
-
-  const totalRevenue = todayPaidOrders.reduce((sum, o) => sum + getOrderAmount(o), 0);
-  const totalDeliveryFees = todayPaidOrders.reduce((sum, o) => sum + getOrderDeliveryFee(o), 0);
-
-  const getRider = (id?: string) => riders.find(r => r.id === id) || null;
-
-  const hostelCards = hostels.map(hostel => {
-    const hostelOrders = orders.filter(o => {
-      const matchesHostel = orderMatchesHostel(o, hostel);
-      if (!matchesHostel) return false;
-      if (!revenueStatuses.includes(o.status)) return false;
-      const d = parseDate(o.createdAt);
-      return d ? d.toLocaleDateString() === today : false;
-    });
-    const pendingOrders = hostelOrders.filter(o => o.status === 'PAID');
-    const instantPendingOrders = pendingOrders.filter(o => isFoodVertical(o) && (!o.deliveryType || o.deliveryType === 'INSTANT'));
-    const batchPendingOrders = pendingOrders.filter(o => o.deliveryType === 'BATCH');
-    const outOrders = hostelOrders.filter(o => o.status === 'OUT_FOR_DELIVERY');
-    const otwOrders = hostelOrders.filter(o => o.status === 'ON_THE_WAY');
-    const deliveredOrders = hostelOrders.filter(o => o.status === 'DELIVERED');
-    const defaultRider = getRider(hostel.defaultRiderId);
-    const assistantRider = getRider(hostel.assistantRiderId);
-
-    let dispatchRider: Rider | null = null;
-    if (defaultRider?.status === 'available' && defaultRider.isActive === true) {
-      dispatchRider = defaultRider;
-    } else if (assistantRider?.status === 'available' && assistantRider.isActive === true) {
-      dispatchRider = assistantRider;
-    }
-
-    return {
-      hostel,
-      pendingOrders,
-      instantPendingCount: instantPendingOrders.length,
-      batchPendingCount: batchPendingOrders.length,
-      batchPendingOrders,
-      outOrders,
-      otwOrders,
-      pendingCount: pendingOrders.length,
-      outCount: outOrders.length,
-      otwCount: otwOrders.length,
-      deliveredCount: deliveredOrders.length,
-      totalPlates: pendingOrders.reduce((sum, o) => sum + getOrderItemCount(o), 0),
-      defaultRider,
-      assistantRider,
-      dispatchRider,
-      totalTodayCount: hostelOrders.length,
-    };
-  }).filter(card => card.hostel.isActive !== false || card.totalTodayCount > 0);
-
-  const handleDispatch = async (card: typeof hostelCards[0]) => {
-    if (dispatchingHostel || !card.dispatchRider || card.pendingCount === 0) return;
-    // Food dispatch from the dashboard; fashion/mart dispatch from their own pages
-    const dispatchableOrders = card.pendingOrders.filter(o => isFoodVertical(o) && o.status === 'PAID' && !o.batchId && !o.assignedRiderId);
-    if (dispatchableOrders.length === 0) return;
-    setDispatchingHostel(card.hostel.id);
-    try {
-      await dispatchBatch(card.hostel.id, card.hostel.name, card.dispatchRider, dispatchableOrders);
-    } catch (err) {
-      console.error('Dispatch failed:', err);
-    } finally {
-      setDispatchingHostel(null);
-    }
-  };
-
-  const handleEmergencyDispatch = async (rider: Rider) => {
-    if (dispatchingHostel || !emergencyCard || emergencyCard.pendingCount === 0) return;
-    const dispatchableOrders = emergencyCard.pendingOrders.filter(o => isFoodVertical(o) && o.status === 'PAID' && !o.batchId && !o.assignedRiderId);
-    if (dispatchableOrders.length === 0) return;
-    setDispatchingHostel(emergencyCard.hostel.id);
-    setEmergencyCard(null);
-    try {
-      await dispatchBatch(emergencyCard.hostel.id, emergencyCard.hostel.name, rider, dispatchableOrders, true);
-    } catch (err) {
-      console.error('Emergency dispatch failed:', err);
-    } finally {
-      setDispatchingHostel(null);
-    }
-  };
-
-  const onlineRiders = riders.filter(r => r.status === 'available' && r.isActive === true);
-  const autoDispatchEnabled = !!platformSettings?.autoDispatchEnabled;
-  const autoDispatchDelaySeconds = Number(platformSettings?.autoDispatchDelaySeconds || 60);
-
-  useEffect(() => {
-    if (!autoDispatchEnabled || loading || dispatchingHostel) return;
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      hostelCards.forEach((card) => {
-        if (!card.dispatchRider || card.pendingCount === 0 || autoDispatchingRef.current.has(card.hostel.id)) return;
-        const eligible = card.pendingOrders.filter((order) => {
-          if (!isFoodVertical(order)) return false;
-          if (order.status !== 'PAID' || order.batchId || order.assignedRiderId) return false;
-          
-          if (order.deliveryType === 'BATCH') {
-            const batchInfo = resolveOrderBatchInfo(order, batchDays);
-            const batchDay = batchDays.find(b => (
-              b.id === batchInfo?.batchDayId || b.batchId === batchInfo?.batchId
-            ));
-            if (!batchDay) return false;
-            
-            const isFull = (batchDay.confirmedOrders || 0) >= (batchDay.maxOrders || 50);
-            
-            const [hours, minutes] = batchDay.orderWindowEnd.split(':').map(Number);
-            const closeTimeObj = new Date();
-            closeTimeObj.setHours(hours, minutes, 0, 0);
-            const isTimeEnded = now > closeTimeObj.getTime();
-            
-            return isFull || isTimeEnded;
-          }
-
-          const createdAt = parseDate(order.createdAt);
-          return createdAt ? (now - createdAt.getTime()) / 1000 >= autoDispatchDelaySeconds : false;
-        });
-        if (eligible.length === 0) return;
-        autoDispatchingRef.current.add(card.hostel.id);
-        dispatchBatch(card.hostel.id, card.hostel.name, card.dispatchRider, eligible, false)
-          .catch((error) => console.error('Auto-dispatch failed:', error))
-          .finally(() => autoDispatchingRef.current.delete(card.hostel.id));
-      });
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [autoDispatchEnabled, autoDispatchDelaySeconds, loading, dispatchingHostel, orders, riders, hostels, batchDays]);
-
-  const toggleAutoDispatch = async () => {
-    await updatePlatformSettings({ autoDispatchEnabled: !autoDispatchEnabled });
-  };
-
-  const kpis = [
-    {
-      label: "Today's Orders",
-      value: todayPaidOrders.length.toString(),
-      change: `${todayPaidOrders.filter(o => o.status === 'PAID').length} pending`,
-      icon: <ShoppingBag className="w-6 h-6" />,
-      color: '#7C3AED'
-    },
-    {
-      label: 'Gross Revenue',
-      value: `₦${totalRevenue.toLocaleString()}`,
-      change: `${todayPaidOrders.length} orders`,
-      icon: <DollarSign className="w-6 h-6" />,
-      color: '#FCD34D'
-    },
-    {
-      label: 'Delivery Fees Collected',
-      value: `₦${totalDeliveryFees.toLocaleString()}`,
-      change: 'reserved for payout/profit',
-      icon: <CheckCircle className="w-6 h-6" />,
-      color: '#10B981'
-    },
-    {
-      label: 'Riders Online',
-      value: `${riders.filter(r => r.status === 'available' && r.isActive === true).length}/${riders.filter(r => r.isActive === true).length}`,
-      change: `${riders.filter(r => r.status === 'available' && r.isActive === true).length} available`,
-      icon: <Users className="w-6 h-6" />,
-      color: '#7C3AED'
-    },
-  ];
-
-  // Status indicator helper
-  const StatusDot = ({ status }: { status: string }) => (
-    <span className={`inline-block w-2 h-2 rounded-full ${status === 'available' ? 'bg-green-500' : status === 'busy' ? 'bg-yellow-500' : 'bg-gray-400'}`} />
+  const commercialConfig = useMemo(
+    () =>
+      normalizeBusinessCommercialConfig(
+        platformSettings?.businessCommercialConfig,
+        platformSettings
+      ),
+    [platformSettings]
   );
+
+  const commercialMode = useMemo(
+    () => describeCommercialMode(commercialConfig),
+    [commercialConfig]
+  );
+
+  const batchState = useMemo(
+    () =>
+      getFashionBatchState(
+        platformSettings?.fashionBatchConfig || DEFAULT_FASHION_BATCH_CONFIG
+      ),
+    [platformSettings?.fashionBatchConfig]
+  );
+
+  // Merge today's realtime orders + 30-day history strictly for active FASHION vertical
+  const fashionOrders = useMemo(() => {
+    const byId = new Map<string, any>();
+    [...recentHistory, ...todayOrders].forEach((o) => {
+      if (!o || resolveOrderVertical(o) !== 'FASHION') return;
+      if (!ACTIVE_ORDER_STATUSES.has(String(o.status || '').toUpperCase())) return;
+      byId.set(o.id || o.orderId, o);
+    });
+    return Array.from(byId.values()).sort((a, b) => {
+      const da = parseDate(a.createdAt)?.getTime() || 0;
+      const dbTime = parseDate(b.createdAt)?.getTime() || 0;
+      return dbTime - da;
+    });
+  }, [recentHistory, todayOrders]);
+
+  const pendingFashionOrders = useMemo(
+    () => fashionOrders.filter((o) => o.status !== 'DELIVERED'),
+    [fashionOrders]
+  );
+
+  const fashionRevenue30d = useMemo(
+    () =>
+      fashionOrders.reduce(
+        (sum, o) => sum + Number(o.totalAmount ?? o.total ?? o.amount ?? 0),
+        0
+      ),
+    [fashionOrders]
+  );
+
+  const inStockFashionCount = useMemo(
+    () => fashionItems.filter((i) => i.inStock).length,
+    [fashionItems]
+  );
+
+  const vendorEntitlements = useMemo(() => {
+    const now = new Date();
+    return vendors.map((v) => ({
+      vendor: v,
+      entitlement: evaluateVendorEntitlement(v, commercialConfig, now),
+    }));
+  }, [vendors, commercialConfig]);
+
+  const activeVendorsCount = useMemo(
+    () => vendorEntitlements.filter((v) => v.entitlement.isListingActive).length,
+    [vendorEntitlements]
+  );
+
+  const activeVendorIdSet = useMemo(
+    () =>
+      new Set(
+        vendorEntitlements
+          .filter((v) => v.entitlement.isListingActive)
+          .map((v) => v.vendor.id)
+      ),
+    [vendorEntitlements]
+  );
+
+  const liveBusinessProductsCount = useMemo(
+    () =>
+      businessProducts.filter((p) => p.inStock !== false && activeVendorIdSet.has(p.vendorId))
+        .length,
+    [businessProducts, activeVendorIdSet]
+  );
+
+  const thisMonthReferrals = useMemo(() => {
+    const now = new Date();
+    return referrals.filter((r) => {
+      const d = parseDate(r.timestamp);
+      return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+  }, [referrals]);
+
+  const refsByVendor = useMemo(() => {
+    const map = new Map<string, number>();
+    thisMonthReferrals.forEach((r) => {
+      map.set(r.vendorId, (map.get(r.vendorId) || 0) + 1);
+    });
+    return map;
+  }, [thisMonthReferrals]);
+
+  const isFashionStoreOpen =
+    platformSettings?.isFashionAcceptingOrders !== false &&
+    platformSettings?.isFashionComingSoon !== true;
 
   if (loading) {
     return (
-      <AdminLayout title="Dashboard">
-        <div className="flex flex-col items-center justify-center py-32 gap-4">
-          <div className={`w-12 h-12 border-4 border-t-transparent rounded-full animate-spin ${isDark ? 'border-[#7C3AED]' : 'border-purple-600'}`}></div>
-          <p className={`text-sm font-bold uppercase tracking-widest ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>Loading Dashboard...</p>
+      <AdminLayout title="Command Overview">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className={`h-32 rounded-2xl border ${
+                isDark ? 'bg-white/[0.04] border-white/10' : 'bg-white border-gray-200'
+              }`}
+            />
+          ))}
         </div>
       </AdminLayout>
     );
   }
 
   return (
-    <AdminLayout title="Dashboard">
-      {/* Operational Focus & Historical Archives Strip */}
-      <Card className={`mb-6 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-l-4 border-l-[#7C3AED] ${isDark ? 'bg-[#222222] border-[#333333]' : 'bg-white border-gray-100'}`}>
-        <div className="flex items-start gap-3">
-          <div className="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-[#7C3AED]/15 text-[#7C3AED]">
-            Active Chapter
-          </div>
-          <div className="text-sm">
-            <p className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-              CalebDeck Fashion &amp; CalebDeck Business (Active) · Caleb Life (In Development)
-            </p>
-            <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>
-              Food Delivery, Mart, and CalebNet are discontinued for new orders; all historical records remain preserved below.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Link to="/admin/fashion/orders" className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#7C3AED]/15 text-[#7C3AED] hover:bg-[#7C3AED]/25 transition-colors">
-            Fashion Orders
+    <AdminLayout
+      title="Command Overview"
+      actions={
+        <>
+          <Link to="/admin/settings">
+            <Button variant="outline" size="sm" className="text-xs font-bold">
+              <Settings className="w-3.5 h-3.5 mr-1.5" />
+              Business &amp; Platform Config
+            </Button>
           </Link>
-          <Link to="/admin/orders" className={`text-xs font-medium px-2.5 py-1.5 rounded-lg border ${isDark ? 'border-gray-700 text-gray-300 hover:bg-gray-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-            Food Archive
-          </Link>
-          <Link to="/admin/mart/orders" className={`text-xs font-medium px-2.5 py-1.5 rounded-lg border ${isDark ? 'border-gray-700 text-gray-300 hover:bg-gray-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-            Mart Archive
-          </Link>
-          <Link to="/admin/calebnet" className={`text-xs font-medium px-2.5 py-1.5 rounded-lg border ${isDark ? 'border-gray-700 text-gray-300 hover:bg-gray-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
-            CalebNet Archive
-          </Link>
-        </div>
-      </Card>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-6 mb-6 lg:mb-8">
-        {kpis.map((kpi, index) => (
-          <Card key={index} hover className={isDark ? 'bg-[#222222] border-[#333333]' : 'bg-white border-gray-100'}>
-            <div className="flex items-start justify-between mb-4">
-              <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
-                style={{ backgroundColor: `${kpi.color}20`, color: kpi.color }}
-              >
-                {kpi.icon}
+        </>
+      }
+    >
+      {/* 1. Ecosystem Pillar Pulse Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Pillar 01: CalebDeck Fashion */}
+        <div
+          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90 shadow-xs'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#C4B5FD] flex items-center justify-center shrink-0">
+                <Shirt className="w-5 h-5" />
               </div>
-              <Badge variant="gray" className="text-[10px] font-black tracking-wider px-2 py-1">
-                {kpi.change}
-              </Badge>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#7C3AED] dark:text-[#C4B5FD]">
+                  01 · Active Storefront
+                </p>
+                <h2
+                  className="text-base font-black"
+                  style={isDark ? { color: '#FFFFFF' } : undefined}
+                >
+                  {PRODUCTS_CONFIG.fashion.name}
+                </h2>
+              </div>
             </div>
-            <p className={`text-sm mb-1 font-medium ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>{kpi.label}</p>
-            <p className={`text-2xl font-bold tracking-tight ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{kpi.value}</p>
-          </Card>
-        ))}
-      </div>
-
-      <Card className={`mb-6 lg:mb-8 border ${isDark ? 'bg-[#222222] border-[#333333]' : 'bg-white border-gray-100 shadow-sm'}`}>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className={`text-lg font-black ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>Auto Dispatch</h2>
-            <p className={`mt-1 text-sm ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>
-              {autoDispatchEnabled
-                ? `Enabled: paid orders wait ${autoDispatchDelaySeconds}s, then go to the available default/assistant rider.`
-                : 'Off: admin remains in full manual control of dispatch.'}
-            </p>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                isFashionStoreOpen
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+              }`}
+            >
+              {isFashionStoreOpen ? 'Store Open' : 'Store Paused'}
+            </span>
           </div>
-          <Button
-            variant={autoDispatchEnabled ? 'primary' : 'outline'}
-            onClick={toggleAutoDispatch}
-            className={autoDispatchEnabled ? 'bg-[#7C3AED] text-white' : ''}
+
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
+              isDark ? 'bg-white/[0.04]' : 'bg-gray-50'
+            }`}
           >
-            {autoDispatchEnabled ? 'Auto Dispatch On' : 'Enable Auto Dispatch'}
-          </Button>
+            <span className="flex items-center gap-1.5 font-semibold truncate">
+              <CalendarClock className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#FCD34D] shrink-0" />
+              {batchState.isOpen
+                ? `Batch closes in ${formatFashionCountdown(batchState)}`
+                : `Next batch opens ${batchState.nextOpenDate.toLocaleDateString('en-US', {
+                    weekday: 'short',
+                  })}`}
+            </span>
+            <span className="text-[11px] opacity-70 shrink-0">
+              Arrives {formatArrivalDate(batchState.expectedArrivalDate)}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between text-xs font-bold pt-1">
+            <Link
+              to="/admin/fashion/orders"
+              className="text-[#7C3AED] dark:text-[#C4B5FD] hover:underline inline-flex items-center gap-1"
+            >
+              Manage Orders ({pendingFashionOrders.length} active) <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/admin/fashion"
+              className={`hover:underline ${isDark ? 'text-white/65' : 'text-gray-600'}`}
+            >
+              Catalog ({inStockFashionCount})
+            </Link>
+          </div>
         </div>
-      </Card>
 
-      {/* Hostel Dispatch Cards */}
-      <div className="mb-6 lg:mb-8">
-        <h2 className={`text-xl lg:text-2xl font-bold mb-4 lg:mb-6 ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>Hostel Dispatch</h2>
-
-        <div className="grid gap-4">
-          {hostelCards.length > 0 ? hostelCards.map((card) => (
-            <Card key={card.hostel.id} className={`${isDark ? 'bg-[#222222] border-[#333333]' : 'bg-white border-gray-100 shadow-sm'}`}>
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                {/* Hostel Info */}
-                <div className="flex-1 space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className={`text-lg lg:text-xl font-bold ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{card.hostel.name}</h3>
-                    {card.instantPendingCount > 0 && (
-                      <Badge variant="gold" className="text-[10px] uppercase font-black px-2 py-0.5 border border-amber-500/30 flex items-center gap-1">
-                        <Zap className="w-3 h-3" /> {card.instantPendingCount} instant
-                      </Badge>
-                    )}
-                    {card.batchPendingCount > 0 && (
-                      <div className="flex items-center gap-1">
-                        <Badge variant="purple" className="text-[10px] uppercase font-black px-2 py-0.5 border border-[#7C3AED]/30 flex items-center gap-1">
-                          <Package className="w-3 h-3" /> {card.batchPendingCount} batch
-                        </Badge>
-                        {/* Batch progress trackers */}
-                        {Array.from(new Set(card.batchPendingOrders.map(o => resolveOrderBatchInfo(o, batchDays)?.batchId).filter(Boolean))).map(batchId => {
-                          const batch = batchDays.find(b => b.batchId === batchId || b.id === batchId);
-                          if (!batch) return null;
-                          return (
-                            <span key={batchId as string} className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isDark ? 'bg-[#333333] text-[#9C8F7F]' : 'bg-gray-100 text-gray-500'}`}>
-                              {batch.batchName}: {batch.confirmedOrders || 0}/{batch.maxOrders || 50}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {card.outCount > 0 && (
-                      <Badge variant="purple" className="text-[10px] uppercase font-black px-2 py-0.5">
-                        {card.outCount} out for delivery
-                      </Badge>
-                    )}
-                    {card.otwCount > 0 && (
-                      <Badge variant="amber" className="text-[10px] uppercase font-black px-2 py-0.5">
-                        {card.otwCount} on the way
-                      </Badge>
-                    )}
-                    {card.deliveredCount > 0 && (
-                      <Badge variant="green" className="text-[10px] uppercase font-black px-2 py-0.5">
-                        {card.deliveredCount} delivered
-                      </Badge>
-                    )}
-                  </div>
-
-                  {/* Rider Info */}
-                  <div className={`flex flex-wrap gap-x-6 gap-y-2 text-sm ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>
-                    <div className="flex items-center gap-2">
-                      <User className="w-4 h-4" />
-                      <span className="font-medium">Default:</span>
-                      {card.defaultRider ? (
-                        <span className="flex items-center gap-1.5">
-                          <span className={`font-bold ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{card.defaultRider.name}</span>
-                          <StatusDot status={card.defaultRider.status} />
-                        </span>
-                      ) : (
-                        <span className="italic">Not assigned</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <User className="w-4 h-4" />
-                      <span className="font-medium">Assistant:</span>
-                      {card.assistantRider ? (
-                        <span className="flex items-center gap-1.5">
-                          <span className={`font-bold ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{card.assistantRider.name}</span>
-                          <StatusDot status={card.assistantRider.status} />
-                        </span>
-                      ) : (
-                        <span className="italic">None</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Stats */}
-                  <div className={`flex flex-wrap items-center gap-4 lg:gap-6 text-sm ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>
-                    <div className="flex items-center gap-2">
-                      <ShoppingBag className="w-4 h-4" />
-                      <span>{card.pendingCount} orders</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Package className="w-4 h-4" />
-                      <span>{card.totalPlates} items</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dispatch Button */}
-                <div className="flex flex-col items-stretch sm:items-end gap-2">
-                  {card.otwCount > 0 && card.pendingCount === 0 ? (
-                    <Button
-                      variant="primary"
-                      disabled
-                      className="w-full sm:w-auto bg-amber-500/20 text-amber-600 border border-amber-500/30 cursor-not-allowed px-8 py-3.5 rounded-xl font-bold"
-                    >
-                      <Truck className="w-4 h-4 mr-2" />
-                      On The Way
-                    </Button>
-                  ) : card.outCount > 0 && card.pendingCount === 0 ? (
-                    <Button
-                      variant="primary"
-                      disabled
-                      className="w-full sm:w-auto bg-green-500/20 text-green-500 cursor-not-allowed px-8 py-3.5 rounded-xl font-bold"
-                    >
-                      <Truck className="w-4 h-4 mr-2" />
-                      Out by Rider
-                    </Button>
-                  ) : card.deliveredCount > 0 && card.pendingCount === 0 && card.outCount === 0 && card.otwCount === 0 ? (
-                    <Button
-                      variant="ghost"
-                      disabled
-                      className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold bg-green-500/10 text-green-500 border border-green-500/20"
-                    >
-                      <CheckCircle className="w-4 h-4 mr-2" />
-                      All Delivered
-                    </Button>
-                  ) : card.pendingCount === 0 ? (
-                    <Button
-                      variant="ghost"
-                      disabled
-                      className={`w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}
-                    >
-                      No Pending Orders
-                    </Button>
-                  ) : !card.dispatchRider ? (
-                    <Button
-                      variant="ghost"
-                      onClick={() => setEmergencyCard(card)}
-                      className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 transition-all"
-                    >
-                      <Zap className="w-4 h-4 mr-2" />
-                      Emergency Dispatch
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      onClick={() => handleDispatch(card)}
-                      disabled={dispatchingHostel === card.hostel.id}
-                      className="w-full sm:w-auto bg-[#FCD34D] text-black hover:bg-[#FCD34D]/90 px-8 py-3.5 rounded-xl font-bold transition-all shadow-lg shadow-[#FCD34D]/20 active:scale-95"
-                    >
-                      {dispatchingHostel === card.hostel.id ? 'Dispatching...' : `Dispatch Batch -> ${card.dispatchRider.name}`}
-                    </Button>
-                  )}
-                </div>
+        {/* Pillar 02: CalebDeck Business */}
+        <div
+          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
+            isDark
+              ? 'bg-[#161124] border-[#7C3AED]/30'
+              : 'bg-white border-[#7C3AED]/25 shadow-xs'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#FCD34D]/20 text-amber-700 dark:text-[#FCD34D] flex items-center justify-center shrink-0">
+                <Store className="w-5 h-5" />
               </div>
-            </Card>
-          )) : (
-            <div className={`p-12 text-center rounded-2xl border-2 border-dashed ${isDark ? 'border-[#333333] text-[#9C8F7F]' : 'border-gray-100 text-gray-400'}`}>
-              <Package className="w-12 h-12 mx-auto mb-4 opacity-20" />
-              <p className="font-medium font-black uppercase tracking-widest text-[10px]">No hostels configured yet</p>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-700 dark:text-[#FCD34D]">
+                  02 · Active Marketplace
+                </p>
+                <h2
+                  className="text-base font-black"
+                  style={isDark ? { color: '#FFFFFF' } : undefined}
+                >
+                  {PRODUCTS_CONFIG.business.name}
+                </h2>
+              </div>
             </div>
-          )}
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                !commercialConfig.subscriptionRequired
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-[#7C3AED]/15 text-[#7C3AED] dark:text-[#C4B5FD]'
+              }`}
+            >
+              {!commercialConfig.subscriptionRequired ? 'Free Campaign' : 'Paid Plans'}
+            </span>
+          </div>
+
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 ${
+              isDark ? 'bg-white/[0.04]' : 'bg-amber-50/70'
+            }`}
+          >
+            <span className="flex items-center gap-1.5 font-bold truncate">
+              <Gift className="w-3.5 h-3.5 text-amber-600 dark:text-[#FCD34D] shrink-0" />
+              {commercialMode.shortLabel}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between text-xs font-bold pt-1">
+            <Link
+              to="/admin/business"
+              className="text-[#7C3AED] dark:text-[#FCD34D] hover:underline inline-flex items-center gap-1"
+            >
+              Manage Vendors ({activeVendorsCount}/{vendors.length}) <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/admin/settings"
+              className={`hover:underline ${isDark ? 'text-white/65' : 'text-gray-600'}`}
+            >
+              Edit Rules
+            </Link>
+          </div>
+        </div>
+
+        {/* Pillar 03: Caleb Life (Pre-Release Visibility — Never Presented as Live) */}
+        <div
+          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
+            isDark ? 'bg-[#120E1D] border-white/10' : 'bg-gray-50/90 border-gray-200/90'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Gamepad2 className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+                  03 · Upcoming Product
+                </p>
+                <h2
+                  className="text-base font-black"
+                  style={isDark ? { color: '#FFFFFF' } : undefined}
+                >
+                  {PRODUCTS_CONFIG.gaming.name}
+                </h2>
+              </div>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/10 border border-current/15 text-gray-600 dark:text-white/75">
+              In Development
+            </span>
+          </div>
+
+          <p className={`text-xs leading-relaxed ${isDark ? 'text-white/60' : 'text-gray-600'}`}>
+            Pre-release social gaming world currently in active development. Public preview tab is live at{' '}
+            <code className="font-mono text-[11px]">/caleb-life</code> and clearly marked non-playable.
+          </p>
+
+          <div className="flex items-center justify-between text-xs font-bold pt-1">
+            <Link
+              to="/caleb-life"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 hover:underline text-emerald-600 dark:text-emerald-400"
+            >
+              View Public Teaser <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+            <span className={`text-[11px] font-medium ${isDark ? 'text-white/40' : 'text-gray-400'}`}>
+              Not Yet Launched
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Recent Orders Table */}
-      <div>
-        <h2 className={`text-xl lg:text-2xl font-bold mb-4 lg:mb-6 ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>Recent Orders <span className={`text-sm font-medium ml-2 ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>(today)</span></h2>
-        <Card className={`p-0 overflow-hidden ${isDark ? 'bg-[#222222] border-[#333333]' : 'bg-white border-gray-100'}`}>
-          <div className="max-h-[560px] overflow-auto">
-            <table className="w-full">
+      {/* 2. Key Operational Metrics (Real Live Data Only) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card
+          className={`p-5 border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider ${
+                isDark ? 'text-white/55' : 'text-gray-500'
+              }`}
+            >
+              Fashion Orders (30d)
+            </span>
+            <ShoppingBag className="w-4 h-4 text-[#7C3AED]" />
+          </div>
+          <p className="text-3xl font-black tracking-tight">{fashionOrders.length}</p>
+          <p className={`text-xs mt-1.5 ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+            ₦{fashionRevenue30d.toLocaleString()} gross · {pendingFashionOrders.length} in pipeline
+          </p>
+        </Card>
+
+        <Card
+          className={`p-5 border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider ${
+                isDark ? 'text-white/55' : 'text-gray-500'
+              }`}
+            >
+              Business Vendors
+            </span>
+            <Store className="w-4 h-4 text-[#FCD34D]" />
+          </div>
+          <p className="text-3xl font-black tracking-tight">
+            {activeVendorsCount}
+            <span className="text-base font-bold opacity-50"> / {vendors.length}</span>
+          </p>
+          <p className={`text-xs mt-1.5 ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+            {liveBusinessProductsCount} live listings ({businessProducts.length} total catalog)
+          </p>
+        </Card>
+
+        <Card
+          className={`p-5 border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider ${
+                isDark ? 'text-white/55' : 'text-gray-500'
+              }`}
+            >
+              Vendor Buyer Taps
+            </span>
+            <TrendingUp className="w-4 h-4 text-emerald-500" />
+          </div>
+          <p className="text-3xl font-black tracking-tight">{thisMonthReferrals.length}</p>
+          <p className={`text-xs mt-1.5 ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+            WhatsApp leads this month ({referrals.length} all-time)
+          </p>
+        </Card>
+
+        <Card
+          className={`p-5 border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span
+              className={`text-xs font-bold uppercase tracking-wider ${
+                isDark ? 'text-white/55' : 'text-gray-500'
+              }`}
+            >
+              i-CON Accounts
+            </span>
+            <Users className="w-4 h-4 text-[#7C3AED]" />
+          </div>
+          <p className="text-3xl font-black tracking-tight">
+            {userStats.count.toLocaleString()}
+          </p>
+          <p className={`text-xs mt-1.5 ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+            ₦{Math.round(userStats.totalWallet).toLocaleString()} aggregate wallet balances
+          </p>
+        </Card>
+      </div>
+
+      {/* 3. Two-Column Operational Workbenches */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Recent Fashion Orders Workbench */}
+        <Card
+          className={`lg:col-span-7 p-0 overflow-hidden border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div
+            className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+              isDark ? 'border-white/10' : 'border-gray-100'
+            }`}
+          >
+            <div>
+              <h2
+                className="text-base font-black"
+                style={isDark ? { color: '#FFFFFF' } : undefined}
+              >
+                Recent Fashion Orders
+              </h2>
+              <p className={`text-xs ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+                Latest CalebDeck Fashion orders across the 30-day fulfillment window
+              </p>
+            </div>
+            <Link
+              to="/admin/fashion/orders"
+              className="text-xs font-bold text-[#7C3AED] dark:text-[#C4B5FD] hover:underline shrink-0"
+            >
+              Open Fulfillment →
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className={`border-b ${isDark ? 'border-[#333333]' : 'border-gray-50'}`}>
-                  <th className={`text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Order ID</th>
-                  <th className={`text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Student</th>
-                  <th className={`hidden sm:table-cell text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Hostel</th>
-                  <th className={`text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Items</th>
-                  <th className={`text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Amount</th>
-                  <th className={`hidden md:table-cell text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Status</th>
-                  <th className={`text-left py-4 px-6 text-xs font-black uppercase tracking-[0.2em] ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>Date & Time</th>
+                <tr
+                  className={`border-b text-[10px] font-black uppercase tracking-[0.16em] ${
+                    isDark
+                      ? 'border-white/10 text-white/45 bg-white/[0.02]'
+                      : 'border-gray-100 text-gray-400 bg-gray-50/60'
+                  }`}
+                >
+                  <th className="py-3 px-5">Order</th>
+                  <th className="py-3 px-4">Customer</th>
+                  <th className="py-3 px-4">Items</th>
+                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-5 text-right">Placed</th>
                 </tr>
               </thead>
-              <tbody className={`divide-y ${isDark ? 'divide-[#333333]' : 'divide-gray-50'}`}>
-                {recentOrders.length === 0 ? (
+              <tbody className={`divide-y ${isDark ? 'divide-white/10' : 'divide-gray-100'}`}>
+                {fashionOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className={`py-12 text-center text-sm font-medium ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>
-                      No paid orders today
+                    <td
+                      colSpan={6}
+                      className={`py-12 px-6 text-center text-xs font-medium ${
+                        isDark ? 'text-white/45' : 'text-gray-400'
+                      }`}
+                    >
+                      <Package className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                      No CalebDeck Fashion orders recorded in the last 30 days.
                     </td>
                   </tr>
-                ) : recentOrders.map((order) => (
-                  <tr key={order.id} className={`transition-colors ${isDark ? 'hover:bg-[#2A2A2A]' : 'hover:bg-gray-50'}`}>
-                    <td className="py-4 px-6">
-                      <span className={`font-mono font-bold text-xs ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{order.orderId || '-'}</span>
-                    </td>
-                    <td className={`py-4 px-6 font-bold text-sm ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{order.fullName || order.studentName || '-'}</td>
-                    <td className={`hidden sm:table-cell py-4 px-6 font-bold text-sm ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>
-                      {(() => {
-                        const info = resolveOrderHostelInfo(order, hostels, platformSettings);
-                        return (
-                          <div>
-                            <span>{info.displayHostel}</span>
-                            {info.requiresAcknowledgement && (
-                              <span className="block text-[10px] font-bold text-amber-500 mt-0.5">{info.pickupPoint}</span>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </td>
-                    <td className={`py-4 px-6 font-bold text-sm ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          {getOrderItemLabel(order)}
-                          {order.type === 'mart' && (
-                            <Badge variant="green" className="text-[10px] uppercase font-black px-2 py-0.5">Mart</Badge>
-                          )}
-                          {(order.type === 'fashion' || order.orderType === 'FASHION') && (
-                            <Badge variant="purple" className="text-[10px] uppercase font-black px-2 py-0.5">Fashion</Badge>
-                          )}
-                          {(order.deliveryMode === 'group' || order.deliveryMode === 'GROUP') && (
-                            <Badge variant="purple" className="text-[10px] uppercase font-black px-2 py-0.5">Group</Badge>
-                          )}
-                        </div>
-                        <BatchOrderInfo order={order} batchDays={batchDays} compact />
-                      </div>
-                    </td>
-                    <td className={`py-4 px-6 font-black text-sm ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{'\u20A6'}{getOrderAmount(order).toLocaleString()}</td>
-                    <td className="hidden md:table-cell py-4 px-6">
-                      <Badge
-                        variant={
-                          order.status === 'DELIVERED' ? 'green' :
-                            order.status === 'OUT_FOR_DELIVERY' ? 'purple' :
-                              order.status === 'ON_THE_WAY' ? 'amber' :
-                              order.status === 'PAID' ? 'gold' :
-                                'gray'
-                        }
-                        className="text-[9px] uppercase font-black tracking-widest px-3 py-1"
+                ) : (
+                  fashionOrders.slice(0, 8).map((order) => {
+                    const count = (order.items || []).reduce(
+                      (sum: number, it: any) => sum + (Number(it.quantity) || 1),
+                      0
+                    );
+                    const amount = Number(order.totalAmount ?? order.total ?? 0);
+                    return (
+                      <tr
+                        key={order.id || order.orderId}
+                        className={isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-gray-50/80'}
                       >
-                        {order.status?.toLowerCase().replace(/_/g, ' ') || 'paid'}
-                      </Badge>
-                    </td>
-                    <td className={`py-4 px-6 text-xs font-bold ${isDark ? 'text-[#9C8F7F]' : 'text-gray-400'}`}>
-                      {formatOrderTime(order.createdAt)}
-                    </td>
-                  </tr>
-                ))}
+                        <td className="py-3.5 px-5 font-mono text-xs font-bold">
+                          {order.orderId || order.id?.slice(0, 8)}
+                        </td>
+                        <td className="py-3.5 px-4 font-semibold text-xs truncate max-w-[140px]">
+                          {order.fullName || order.studentName || 'Customer'}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs">
+                          {count} pc{count === 1 ? '' : 's'}
+                        </td>
+                        <td className="py-3.5 px-4 font-black text-xs">
+                          ₦{amount.toLocaleString()}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <Badge
+                            variant={
+                              order.status === 'DELIVERED'
+                                ? 'green'
+                                : order.status === 'READY_FOR_DELIVERY' ||
+                                    order.status === 'OUT_FOR_DELIVERY'
+                                  ? 'purple'
+                                  : 'gold'
+                            }
+                            className="text-[9px] uppercase font-black tracking-wider px-2 py-0.5"
+                          >
+                            {String(order.status || 'PAID')
+                              .toLowerCase()
+                              .replace(/_/g, ' ')}
+                          </Badge>
+                        </td>
+                        <td
+                          className={`py-3.5 px-5 text-right text-[11px] whitespace-nowrap ${
+                            isDark ? 'text-white/50' : 'text-gray-500'
+                          }`}
+                        >
+                          {formatOrderTime(order.createdAt)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </Card>
+
+        {/* Right: CalebDeck Business Commercial & Vendor Pulse */}
+        <Card
+          className={`lg:col-span-5 p-0 overflow-hidden border ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
+          }`}
+        >
+          <div
+            className={`px-5 py-4 border-b flex items-center justify-between gap-3 ${
+              isDark ? 'border-white/10' : 'border-gray-100'
+            }`}
+          >
+            <div>
+              <h2
+                className="text-base font-black"
+                style={isDark ? { color: '#FFFFFF' } : undefined}
+              >
+                Business Vendor Pulse
+              </h2>
+              <p className={`text-xs ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+                Entitlement status &amp; monthly WhatsApp referral performance
+              </p>
+            </div>
+            <Link
+              to="/admin/business"
+              className="text-xs font-bold text-[#7C3AED] dark:text-[#FCD34D] hover:underline shrink-0"
+            >
+              All Vendors →
+            </Link>
+          </div>
+
+          <div className="p-4 space-y-3">
+            {vendorEntitlements.length === 0 ? (
+              <div className="py-10 text-center space-y-2">
+                <Store className="w-8 h-8 mx-auto opacity-30" />
+                <p className={`text-xs font-medium ${isDark ? 'text-white/50' : 'text-gray-500'}`}>
+                  No student vendors onboarded yet.
+                </p>
+                <Link to="/admin/business">
+                  <Button size="sm" variant="primary" className="mt-2 text-xs">
+                    Onboard First Vendor
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              vendorEntitlements.slice(0, 6).map(({ vendor, entitlement }) => {
+                const taps = refsByVendor.get(vendor.id) || 0;
+                return (
+                  <div
+                    key={vendor.id}
+                    className={`rounded-xl border px-3.5 py-3 flex items-center justify-between gap-3 ${
+                      isDark
+                        ? 'bg-white/[0.03] border-white/10'
+                        : 'bg-gray-50/70 border-gray-200/80'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-xs sm:text-sm truncate">{vendor.businessName}</p>
+                      <p
+                        className={`text-[11px] truncate ${
+                          isDark ? 'text-white/50' : 'text-gray-500'
+                        }`}
+                      >
+                        {vendor.category || 'Campus Brand'} · {taps} tap{taps === 1 ? '' : 's'} this mo
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                        entitlement.isListingActive
+                          ? entitlement.status === 'ACTIVE_PAID'
+                            ? 'bg-[#7C3AED]/20 text-[#7C3AED] dark:text-[#DDD6FE]'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : entitlement.status === 'PENDING_ACTIVATION'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                            : 'bg-red-500/15 text-red-500'
+                      }`}
+                    >
+                      {entitlement.badgeLabel}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </Card>
       </div>
 
-      {/* Emergency Dispatch Modal */}
-      {emergencyCard && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <Card className={`w-full max-w-lg shadow-2xl overflow-hidden ${isDark ? 'bg-[#1A1A1A] border-[#333333]' : 'bg-white border-gray-100'}`}>
-            <div className={`flex items-center justify-between p-5 border-b ${isDark ? 'border-[#333333]' : 'border-gray-100'}`}>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center">
-                  <Zap className="w-5 h-5 text-red-500" />
-                </div>
-                <div>
-                  <h3 className={`font-bold text-lg leading-tight ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>Emergency Dispatch</h3>
-                  <p className={`text-[10px] font-black uppercase tracking-widest ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>
-                    {emergencyCard.hostel.name} {' - '} {emergencyCard.pendingCount} Orders
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setEmergencyCard(null)}
-                className={`p-2 rounded-lg transition-colors ${isDark ? 'hover:bg-[#333333] text-[#9C8F7F] hover:text-[#FAF9F6]' : 'hover:bg-gray-100 text-gray-500 hover:text-gray-900'}`}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5">
-              <p className={`text-sm mb-4 ${isDark ? 'text-[#9C8F7F]' : 'text-gray-600'}`}>
-                Both assigned riders are currently unavailable. Select any online rider below to aggressively dispatch this batch.
-              </p>
-
-              <div className="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
-                {onlineRiders.length > 0 ? onlineRiders.map(rider => (
-                  <div key={rider.id} className={`flex items-center justify-between p-3 rounded-xl border transition-colors ${isDark ? 'bg-[#222222] border-[#333333] hover:border-[#7C3AED]/50' : 'bg-gray-50 border-gray-100 hover:border-primary/50'}`}>
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${isDark ? 'bg-[#333333] text-[#FAF9F6]' : 'bg-gray-200 text-gray-700'}`}>
-                          {rider.name.charAt(0)}
-                        </div>
-                        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-green-500 border-2 border-[#1A1A1A]"></div>
-                      </div>
-                      <div>
-                        <p className={`font-bold text-sm leading-tight ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>{rider.name}</p>
-                        <p className={`text-[10px] uppercase font-bold tracking-widest ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>
-                          {rider.dept}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      onClick={() => handleEmergencyDispatch(rider)}
-                      className="px-4 py-2 text-xs font-bold rounded-lg bg-red-500 hover:bg-red-600 shadow-md shadow-red-500/20"
-                    >
-                      Assign Batch
-                    </Button>
-                  </div>
-                )) : (
-                  <div className={`p-6 text-center border-2 border-dashed rounded-xl ${isDark ? 'border-[#333333]' : 'border-gray-200'}`}>
-                    <AlertTriangle className={`w-8 h-8 mx-auto mb-3 opacity-50 ${isDark ? 'text-red-400' : 'text-red-500'}`} />
-                    <p className={`text-sm font-bold ${isDark ? 'text-[#FAF9F6]' : 'text-gray-900'}`}>No Riders Online</p>
-                    <p className={`text-[11px] mt-1 ${isDark ? 'text-[#9C8F7F]' : 'text-gray-500'}`}>There are absolutely no active riders online right now.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className={`p-4 border-t flex justify-end gap-3 bg-opacity-50 ${isDark ? 'border-[#333333] bg-[#0F0F0F]' : 'border-gray-100 bg-gray-50'}`}>
-              <Button onClick={() => setEmergencyCard(null)} variant="ghost" className={isDark ? 'text-[#9C8F7F]' : 'text-gray-600'}>
-                Cancel
-              </Button>
-            </div>
-          </Card>
+      {/* 4. Preserved Historical Archive Vault Callout */}
+      <div
+        className={`rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          isDark ? 'bg-white/[0.03] border-white/10' : 'bg-white border-gray-200/90'
+        }`}
+      >
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              isDark ? 'bg-white/[0.06] text-white/70' : 'bg-gray-100 text-gray-600'
+            }`}
+          >
+            <Archive className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold">Chapter I Historical Archive Vault</p>
+            <p className={`text-xs mt-0.5 ${isDark ? 'text-white/55' : 'text-gray-500'}`}>
+              Food Delivery, CalebDeck Mart, and CalebNet records remain intact and inspectable in read-only mode for audits, customer support, and accounting.
+            </p>
+          </div>
         </div>
-      )}
+
+        <Link
+          to="/admin/archive"
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition-colors shrink-0 self-start sm:self-auto ${
+            isDark
+              ? 'border-white/15 hover:bg-white/[0.07] text-white'
+              : 'border-gray-200 hover:bg-gray-50 text-gray-800'
+          }`}
+        >
+          <span>Open Archive Vault</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      </div>
     </AdminLayout>
   );
 }
-

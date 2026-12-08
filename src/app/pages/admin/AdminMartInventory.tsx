@@ -156,17 +156,9 @@ export default function AdminMartInventory() {
             />
           </div>
           
-          <Button 
-            variant="primary" 
-            onClick={() => {
-              setEditingItem(null);
-              setFormData({ name: '', price: '', category: 'Snacks', imageUrl: '', inStock: true });
-              setIsAdding(true);
-            }}
-            className="flex items-center gap-2 bg-[#10B981] hover:bg-[#059669] text-white"
-          >
-            <Plus className="w-5 h-5" /> Add New Item
-          </Button>
+          <span className="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+            Read-Only Historical Catalog ({items.length} items)
+          </span>
         </div>
 
         {/* Category Filter */}
@@ -202,14 +194,10 @@ export default function AdminMartInventory() {
                 ) : (
                   <Package className="w-12 h-12 text-gray-300" />
                 )}
-                <div className="absolute top-2 right-2 flex gap-1">
-                  <button 
-                    onClick={() => handleToggleStock(item)}
-                    className="p-1.5 rounded-lg bg-background/80 backdrop-blur shadow-sm hover:bg-background transition-colors"
-                    title={item.inStock ? "Mark Out of Stock" : "Mark In Stock"}
-                  >
-                    {item.inStock ? <Eye className="w-4 h-4 text-green-500" /> : <EyeOff className="w-4 h-4 text-red-500" />}
-                  </button>
+                <div className="absolute top-2 right-2">
+                  <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-background/85 backdrop-blur border border-border">
+                    {item.inStock ? 'Was In Stock' : 'Was Out'}
+                  </span>
                 </div>
               </div>
               <div className="p-4 flex-1 flex flex-col">
@@ -217,14 +205,7 @@ export default function AdminMartInventory() {
                 <h3 className="font-bold text-sm mb-2 line-clamp-2 flex-1">{item.name}</h3>
                 <div className="flex items-center justify-between mt-auto pt-2 border-t border-border/50">
                   <span className="font-black">₦{item.price}</span>
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => handleEdit(item)} className="p-1.5 text-blue-500 hover:bg-blue-500/10 rounded-lg transition-colors">
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDelete(item.id)} className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <span className="text-[10px] font-bold uppercase text-muted-foreground">Archived</span>
                 </div>
               </div>
             </Card>

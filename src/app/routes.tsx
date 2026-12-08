@@ -161,6 +161,7 @@ export const router = createBrowserRouter([
           { path: "calebnet", lazy: lazyRoute(() => import('./pages/admin/AdminCalebNet'), "AdminCalebNet") },
           { path: "batches", lazy: lazyRoute(() => import('./pages/admin/AdminBatchManager'), "AdminBatchManager") },
           { path: "business", lazy: lazyRoute(() => import('./pages/admin/AdminBusiness'), "AdminBusiness") },
+          { path: "archive", lazy: lazyRoute(() => import('./pages/admin/AdminArchive'), "AdminArchive") },
         ]
       },
 

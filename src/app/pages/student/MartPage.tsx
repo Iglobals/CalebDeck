@@ -193,7 +193,7 @@ export default function MartPage() {
     <div className="min-h-screen bg-background text-foreground transition-colors duration-300 pb-24">
       <SEO
         title="CalebDeck Mart — Campus Grocery & Essentials Delivery | CalebDeck"
-        description="Shop groceries, snacks, drinks, and everyday essentials delivered to your hostel at Caleb University. CalebDeck Mart is a service of CalebDeck, powered by IGLOBALS TECHNOLOGY."
+        description="Shop groceries, snacks, drinks, and everyday essentials delivered to your hostel at Caleb University. CalebDeck Mart is a service of CalebDeck — a product of iGLOBALS Technology Inc."
         canonical="https://calebdeck.com/mart"
       />
 

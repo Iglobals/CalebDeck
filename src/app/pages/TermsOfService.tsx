@@ -22,7 +22,7 @@ export default function TermsOfService() {
           <section>
             <h2 className="text-2xl font-semibold mt-8 mb-4 text-secondary">1. Agreement to Terms</h2>
             <p>
-              By accessing and using the CalebDeck application, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.
+              By accessing and using CalebDeck — a product of iGLOBALS Technology Inc. — you accept and agree to be bound by the terms and provisions of this agreement. If you do not agree to abide by the above, please do not use this service.
             </p>
           </section>
 
