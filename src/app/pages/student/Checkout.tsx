@@ -18,6 +18,7 @@ import { fetchTrackedOrder } from '../../../services/orderTracking';
 import { doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { db } from '../../../services/firebase';
 import { usePaystackPayment } from 'react-paystack';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { toast } from 'react-toastify';
 import { useTheme } from '../../../context/ThemeContext';
 import { useAuth } from '../../../context/AuthContext';
@@ -356,6 +357,7 @@ export default function Checkout() {
     amount: Math.round(payableTotal * 100),
     publicKey: paystackKey as string,
     metadata: {
+      client_id: ICA_CLIENT_ID,
       // These fields are used by the webhook as a fallback
       orderId,
       userId: user?.uid || null,

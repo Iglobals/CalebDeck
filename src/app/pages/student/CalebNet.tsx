@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, ChevronDown, ChevronUp, Clock, Cr
 import { CalebNetAvatar, AvatarPicker, getAvatarById } from '../../components/CalebNetAvatar';
 import { createUserWithEmailAndPassword, GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, updateProfile } from 'firebase/auth';
 import { usePaystackPayment } from 'react-paystack';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { toast } from 'react-toastify';
 import { collection, doc, getDoc, limit, onSnapshot, query, setDoc, where, updateDoc, arrayUnion } from 'firebase/firestore';
 import { auth, db } from '../../../services/firebase';
@@ -485,6 +486,7 @@ export default function CalebNet() {
     amount: fundingAmountNumber * 100,
     publicKey: import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,
     metadata: {
+      client_id: ICA_CLIENT_ID,
       source: 'calebnet_wallet',
       purpose: 'CALEBNET_WALLET_FUNDING',
       userId: user?.uid || '',

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { useNavigate } from 'react-router';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useTheme } from '../../../context/ThemeContext';
@@ -168,6 +169,7 @@ export default function VendorDashboard() {
       currency: 'NGN',
       ref: `CBDK-RENEW-${vendor.id.slice(0, 8)}-${Date.now()}`,
       metadata: {
+        client_id: ICA_CLIENT_ID,
         custom_fields: [
           { display_name: 'Business Name', variable_name: 'business_name', value: vendor.businessName },
           { display_name: 'Plan', variable_name: 'plan', value: selectedPlan.name },

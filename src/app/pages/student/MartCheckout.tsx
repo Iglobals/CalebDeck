@@ -6,6 +6,7 @@ import { useMartCart } from '../../../context/MartCartContext';
 import { getActiveHostels, subscribeToHostels, Hostel, subscribeToPlatformSettings, PlatformSettings } from '../../../services/db';
 import { verifyPayment } from '../../../services/functions';
 import { usePaystackPayment } from 'react-paystack';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { toast } from 'react-toastify';
 import { ArrowLeft, User, Phone, Shield, CreditCard, ShoppingBag, Clock, AlertTriangle, MapPin } from 'lucide-react';
 import { Input, Select, Textarea } from '../../components/design-system/Input';
@@ -141,6 +142,7 @@ export default function MartCheckout() {
     amount: Math.round(total * 100),
     publicKey: paystackKey as string,
     metadata: {
+      client_id: ICA_CLIENT_ID,
       orderId,
       orderType: 'MART',
       userId: user?.uid || '',
