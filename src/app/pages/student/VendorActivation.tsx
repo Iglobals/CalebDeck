@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { useParams, useNavigate } from 'react-router';
 import { useTheme } from '../../../context/ThemeContext';
 import { Card } from '../../components/design-system/Card';
@@ -165,6 +166,7 @@ export default function VendorActivation() {
       currency: 'NGN',
       ref: `CBDK-BIZ-${vendor.docId.slice(0, 8)}-${Date.now()}`,
       metadata: {
+        client_id: ICA_CLIENT_ID,
         custom_fields: [
           {
             display_name: 'Business Name',

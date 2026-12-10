@@ -12,6 +12,21 @@ import { resolveFoodGroupPricing } from '../src/services/groupPricing.js';
 import { formatCafeteriaSectionLabel } from '../src/services/cafeterias.js';
 import { createTrackingToken } from '../server/order-tracking.js';
 
+export const config = { api: { bodyParser: false } };
+
+async function readRawRequestBody(req: VercelRequest): Promise<Buffer> {
+    const existing = (req as any).rawBody ?? req.body;
+    if (Buffer.isBuffer(existing)) return existing;
+    if (typeof existing === 'string') return Buffer.from(existing);
+    if (existing !== undefined && existing !== null) return Buffer.from(JSON.stringify(existing));
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of req as any) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+}
+
 function metadataValue(metadata: any, key: string) {
     if (metadata?.[key] !== undefined && metadata?.[key] !== null) return metadata[key];
     const field = Array.isArray(metadata?.custom_fields)
@@ -27,20 +42,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
         const db = adminDb();
 
-        const secretKey = process.env.PAYSTACK_SECRET_KEY;
-        if (!secretKey) {
-            console.error('[Webhook] PAYSTACK_SECRET_KEY missing');
-            return res.status(500).end();
-        }
+        const paystackSecret = process.env.PAYSTACK_SECRET_KEY;
+        const relaySecret = process.env.ICA_WEBHOOK_RELAY_SECRET;
 
-        // 1. Verify Paystack signature
-        const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-        const hash = crypto
-            .createHmac('sha512', secretKey)
-            .update(rawBody)
-            .digest('hex');
+        // Read the original request bytes because ICA signs the exact JSON it forwards.
+        const rawBody = await readRawRequestBody(req);
+        const signatureMatches = (secret: string | undefined, signature: string | string[] | undefined) => {
+            if (!secret || typeof signature !== 'string' || !/^[a-f0-9]{128}$/i.test(signature)) return false;
+            const expected = crypto.createHmac('sha512', secret).update(rawBody).digest();
+            const provided = Buffer.from(signature, 'hex');
+            return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+        };
 
-        if (hash !== req.headers['x-paystack-signature']) {
+        // Paystack direct signatures remain supported during migration. Once the
+        // dashboard points to ICA, forwarded requests authenticate with its relay secret.
+        const isPaystackSigned = signatureMatches(paystackSecret, req.headers['x-paystack-signature']);
+        const isIcaRelaySigned = signatureMatches(relaySecret, req.headers['x-ica-relay-signature']);
+
+        if (!isPaystackSigned && !isIcaRelaySigned) {
             console.warn('[Webhook] Invalid signature');
             await recordEvent({
                 severity: 'high',
@@ -49,7 +68,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 eventType: 'webhook_failed',
                 humanTitle: 'Paystack webhook signature was invalid',
                 humanSummary: 'A webhook was rejected because its signature did not match. This can be a configuration problem or an untrusted request.',
-                suggestedAction: 'Confirm PAYSTACK_SECRET_KEY matches the Paystack dashboard and that the webhook URL is correct.',
+                suggestedAction: 'Confirm PAYSTACK_SECRET_KEY or ICA_WEBHOOK_RELAY_SECRET is configured correctly and that the Paystack webhook points to ICA.',
                 errorCode: 'INVALID_WEBHOOK_SIGNATURE',
                 endpoint: '/api/paystack-webhook',
                 httpStatus: 401,
@@ -57,7 +76,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(401).end();
         }
 
-        const event = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+        const event = JSON.parse(rawBody.toString('utf8'));
 
         // 2. Only process successful and failed charges
         if (event.event !== 'charge.success' && event.event !== 'charge.failed') {

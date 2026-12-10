@@ -8,6 +8,7 @@ import { Card } from '../../components/design-system/Card';
 import { Button } from '../../components/design-system/Button';
 import { ArrowLeft, Wallet, CreditCard, RefreshCcw, History, Loader2, ArrowUpRight, ArrowDownLeft, Shield } from 'lucide-react';
 import { usePaystackPayment } from 'react-paystack';
+import { ICA_CLIENT_ID } from '../../../services/icaPayments';
 import { toast } from 'react-toastify';
 import SEO from '../../components/SEO';
 import { createFundingReference, verifyFunding, announceFundingResult, validateFundingAmount } from '../../../services/walletFunding';
@@ -226,6 +227,7 @@ export default function WalletPage() {
         amount: fundingAmountNumber * 100,
         publicKey: import.meta.env.VITE_PAYSTACK_PUBLIC_KEY,
         metadata: {
+            client_id: ICA_CLIENT_ID,
             source: 'calebnet_wallet',
             purpose: 'CALEBNET_WALLET_FUNDING',
             userId: user?.uid || '',

@@ -1,0 +1,1 @@
+﻿export const ICA_CLIENT_ID = import.meta.env.VITE_ICA_CLIENT_ID?.trim() || '';
