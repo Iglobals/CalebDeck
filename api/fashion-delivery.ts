@@ -4,9 +4,11 @@ import { verifyAdmin } from '../server/verify-admin.js';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getFashionDeliveryConfig, normaliseFashionDeliveryConfig, seedFashionDeliveryConfig, validateFashionDeliveryConfig } from '../server/fashion-delivery.js';
 import fashionDeliveryRequestHandler from '../server/fashion-delivery-request.js';
+import fashionShareMetaHandler from '../server/fashion-share-meta.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.query?.route === 'request') return fashionDeliveryRequestHandler(req, res);
+  if (req.query?.route === 'share-meta') return fashionShareMetaHandler(req, res);
   try {
     const db = adminDb();
     if (req.method === 'GET') {
