@@ -13,6 +13,8 @@ import { getFashionBatchState, isFashionCheckoutAllowed, formatArrivalDate, DEFA
 import type { FashionBatchState } from '../../../services/fashionBatch';
 import { getHexColorName } from '../../../utils/formatColor';
 import { getOptimizedDeliveryUrl, getVideoPosterUrl } from '../../../services/cloudinary';
+import { FashionShareButton } from '../../components/FashionShareButton';
+import { getFashionSharePrice, trackFashionShareEvent } from '../../../services/fashionShare';
 
 export default function FashionPDP() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +23,7 @@ export default function FashionPDP() {
   const navigate = useNavigate();
   const [item, setItem] = useState<FashionItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isDemoFallback, setIsDemoFallback] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -36,6 +39,7 @@ export default function FashionPDP() {
   
   // Animation states
   const cartIconRef = useRef<HTMLAnchorElement>(null);
+  const trackedShareVisitRef = useRef('');
   const [flyingItem, setFlyingItem] = useState<{
     imageUrl: string;
     startX: number;
@@ -122,9 +126,15 @@ export default function FashionPDP() {
         setItem(fallback || null);
         return;
       }
-      const dataToSearch = fetchedItems.length > 0 ? fetchedItems : FALLBACK_ITEMS;
-      const found = dataToSearch.find(i => i.id === id);
-      setItem(found || null);
+      const found = fetchedItems.find(i => i.id === id);
+      if (found) {
+        setItem(found);
+        setIsDemoFallback(false);
+      } else {
+        const fallback = fetchedItems.length === 0 ? FALLBACK_ITEMS.find(i => i.id === id) : undefined;
+        setItem(fallback || null);
+        setIsDemoFallback(!!fallback);
+      }
       setLoading(false);
     });
 
@@ -138,6 +148,16 @@ export default function FashionPDP() {
     };
   }, [id, user]);
 
+  useEffect(() => {
+    if (!item || isDemoFallback) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('utm_source') !== 'calebdeck_share') return;
+    const source = params.get('utm_medium') === 'admin_product' ? 'admin' : 'customer';
+    const visitKey = `${item.id}:${source}`;
+    if (trackedShareVisitRef.current === visitKey) return;
+    trackedShareVisitRef.current = visitKey;
+    trackFashionShareEvent('fashion_shared_page_opened', item, source);
+  }, [item, isDemoFallback]);
   // Batch state for delivery timing
   useEffect(() => {
     const config = platformSettings?.fashionBatchConfig || DEFAULT_FASHION_BATCH_CONFIG;
@@ -339,10 +359,11 @@ export default function FashionPDP() {
   return (
     <div className="fixed inset-0 w-full overflow-hidden bg-[#F5F5F5] dark:bg-[#121212] text-foreground selection:bg-amber-500/30">
       <SEO
-        title={`${item.name} | Fashion`}
-        description={item.description || `Buy ${item.name}`}
+        title={`${item.name} | CalebDeck Fashion`}
+        description={`${item.name} — ${getFashionSharePrice(item).label} on CalebDeck Fashion. ${item.inStock ? 'In stock' : 'Currently unavailable'}.`}
         canonical={`https://calebdeck.com/fashion/product/${item.id}`}
         image={item.imageUrl}
+        type="product"
       />
 
       {flyingItem && (
@@ -405,14 +426,17 @@ export default function FashionPDP() {
           
           <span className="font-bold text-black/80">Details</span>
           
-          <Link to="/cart" ref={cartIconRef} className="relative w-10 h-10 bg-white/30 backdrop-blur-md rounded-full flex items-center justify-center hover:bg-white/50 transition-colors shadow-sm">
+          <div className="flex items-center gap-2">
+            {!isDemoFallback && <FashionShareButton item={item} source="customer" variant="icon" disabled={!item.imageUrl} />}
+            <Link to="/cart" ref={cartIconRef} className="relative w-10 h-10 bg-white/30 backdrop-blur-md rounded-full flex items-center justify-center hover:bg-white/50 transition-colors shadow-sm">
             <ShoppingBag className="w-5 h-5 text-black" />
             {totalItems > 0 && (
               <span className="absolute top-0 right-0 w-4 h-4 bg-amber-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                 {totalItems}
               </span>
             )}
-          </Link>
+            </Link>
+          </div>
         </header>
 
         {/* Main Image/Video */}

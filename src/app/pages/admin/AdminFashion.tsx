@@ -17,6 +17,7 @@ import {
 import { subscribeToFashionItems, FashionItem, addFashionItem, updateFashionItem, deleteFashionItem, subscribeToFashionCategories, FashionCategory, addFashionCategory, deleteFashionCategory, normalizeFashionCategory } from '../../../services/fashion';
 import { deleteCloudinaryMediaByUrl, deleteMediaFromCloudinary, uploadMediaToCloudinary } from '../../../services/cloudinary';
 import { getHexColorName } from '../../../utils/formatColor';
+import { FashionShareButton } from '../../components/FashionShareButton';
 import { useTheme } from '../../../context/ThemeContext';
 
 interface PendingMediaUpload {
@@ -410,7 +411,6 @@ export default function AdminFashion() {
                 ) : (
                   <Shirt className="w-12 h-12 text-[#7C3AED]/30" />
                 )}
-                
                 <div className="absolute bottom-2 left-2 px-2 py-1 bg-background/80 backdrop-blur-md rounded-md border border-border flex items-center gap-1.5 shadow-sm">
                   <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.brandColor || '#F97316' }}></div>
                   <span className="text-[10px] font-bold uppercase tracking-wider">{item.brand}</span>
@@ -432,6 +432,7 @@ export default function AdminFashion() {
                 <div className="flex items-center justify-between mt-auto pt-2 border-t border-border/50">
                   <span className="font-black text-[#F97316]">₦{item.price}</span>
                   <div className="flex items-center gap-1">
+                    <FashionShareButton item={item} source="admin" variant="icon" disabled={!item.imageUrl} />
                     <button onClick={() => handleEdit(item)} className="p-1.5 text-blue-500 hover:bg-blue-500/10 rounded-lg transition-colors">
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -798,14 +799,16 @@ export default function AdminFashion() {
                 </div>
 
                 <div className="flex items-center gap-3 pt-2">
-                  <input
-                    type="checkbox"
-                    id="inStock"
-                    checked={formData.inStock}
-                    onChange={e => setFormData({...formData, inStock: e.target.checked})}
-                    className="w-5 h-5 rounded accent-[#7C3AED]"
-                  />
-                  <label htmlFor="inStock" className="font-semibold cursor-pointer">In Stock</label>
+                  <label className="flex items-center gap-3 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      id="inStock"
+                      checked={formData.inStock}
+                      onChange={e => setFormData({...formData, inStock: e.target.checked})}
+                      className="w-5 h-5 rounded accent-[#7C3AED]"
+                    />
+                    In Stock
+                  </label>
                 </div>
                 </fieldset>
 

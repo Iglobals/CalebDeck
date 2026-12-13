@@ -19,6 +19,17 @@
             "destination": "/api/calebnet?path=$1"
         },
         {
+            "source": "/fashion/product/:id",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": "(?i).*(whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|pinterest|telegrambot|slackbot|discordbot|googlebot|bingbot|applebot).*"
+                }
+            ],
+            "destination": "/api/fashion-delivery?route=share-meta&id=:id"
+        },
+        {
             "source": "/((?!api/|assets/).*)",
             "destination": "/index.html"
         }
