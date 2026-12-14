@@ -41,13 +41,10 @@ export default function AdminArchive() {
     if (printingKey) return;
     setPrintingKey(vaultKey);
     try {
-      const { mode, recordCount } = await printLegacyArchiveReport(vaultKey, {
+      await printLegacyArchiveReport(vaultKey, {
         preparedBy: user?.fullName || user?.displayName || user?.email || 'Administrator',
         counts,
       });
-      if (mode === 'iframe') {
-        toast.info(`Prepared CalebDeck branded print sheet (${recordCount.toLocaleString()} records).`);
-      }
     } catch (err: any) {
       toast.error(err?.message || 'Could not generate branded archive report.');
     } finally {

@@ -205,12 +205,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     if (!vaultKey || printingArchive) return;
     setPrintingArchive(true);
     try {
-      const { mode, recordCount } = await printLegacyArchiveReport(vaultKey, {
+      await printLegacyArchiveReport(vaultKey, {
         preparedBy: user?.fullName || user?.displayName || user?.email || 'Administrator',
       });
-      if (mode === 'iframe') {
-        toast.info(`Prepared CalebDeck branded print sheet (${recordCount.toLocaleString()} records).`);
-      }
     } catch (err: any) {
       toast.error(err?.message || 'Unable to generate branded archive print report.');
     } finally {

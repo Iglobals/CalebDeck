@@ -129,7 +129,15 @@ async function safeFetchCollection(
   }
 }
 
-export function buildBrandedArchiveHtml(report: BrandedArchiveReport): string {
+let archivePrintLock = false;
+
+function waitNextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+export function buildBrandedArchiveFragment(report: BrandedArchiveReport): string {
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
@@ -146,10 +154,10 @@ export function buildBrandedArchiveHtml(report: BrandedArchiveReport): string {
   const kpiCards = report.kpis
     .map(
       (k) => `
-        <div class="kpi-card">
-          <div class="kpi-label">${escapeHtml(k.label)}</div>
-          <div class="kpi-value">${escapeHtml(k.value)}</div>
-          ${k.sublabel ? `<div class="kpi-sub">${escapeHtml(k.sublabel)}</div>` : ''}
+        <div class="cd-kpi-card">
+          <div class="cd-kpi-label">${escapeHtml(k.label)}</div>
+          <div class="cd-kpi-value">${escapeHtml(k.value)}</div>
+          ${k.sublabel ? `<div class="cd-kpi-sub">${escapeHtml(k.sublabel)}</div>` : ''}
         </div>
       `
     )
@@ -166,15 +174,15 @@ export function buildBrandedArchiveHtml(report: BrandedArchiveReport): string {
                   `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`
               )
               .join('')
-          : `<tr><td colspan="${sec.columns.length}" class="empty-cell">${escapeHtml(
+          : `<tr><td colspan="${sec.columns.length}" class="cd-empty-cell">${escapeHtml(
               sec.emptyMessage || 'No historical records found in this vault.'
             )}</td></tr>`;
 
       return `
-        <section class="report-section">
-          <div class="section-head">
+        <section class="cd-report-section">
+          <div class="cd-section-head">
             <h2>${escapeHtml(sec.title)}</h2>
-            <span class="row-count">${sec.rows.length.toLocaleString()} record${
+            <span class="cd-row-count">${sec.rows.length.toLocaleString()} record${
               sec.rows.length === 1 ? '' : 's'
             }</span>
           </div>
@@ -187,368 +195,425 @@ export function buildBrandedArchiveHtml(report: BrandedArchiveReport): string {
     })
     .join('');
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(report.title)} — CalebDeck Archive</title>
-  <style>
-    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    @page { size: A4; margin: 14mm 12mm 16mm 12mm; }
-    body {
-      margin: 0;
-      padding: 28px;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-      color: #110C1D;
-      background: #FFFFFF;
-      line-height: 1.45;
-    }
-    .page-shell {
-      max-width: 1020px;
-      margin: 0 auto;
-    }
-    .brand-ribbon {
-      height: 6px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #7C3AED 0%, #5B21B6 65%, #FCD34D 100%);
-      margin-bottom: 18px;
-    }
-    .letterhead {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 20px;
-      padding-bottom: 18px;
-      border-bottom: 2px solid #EDE9FE;
-    }
-    .brand-block {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .brand-logo {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      object-fit: cover;
-      border: 2px solid #7C3AED;
-      flex-shrink: 0;
-    }
-    .brand-wordmark {
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: -0.03em;
-      color: #110C1D;
-      line-height: 1;
-    }
-    .brand-wordmark span {
-      color: #7C3AED;
-    }
-    .brand-attribution {
-      font-size: 11px;
-      font-weight: 700;
-      color: #5B21B6;
-      margin-top: 4px;
-      letter-spacing: 0.02em;
-    }
-    .brand-domain {
-      font-size: 10px;
-      color: #6B7280;
-      margin-top: 2px;
-    }
-    .doc-meta {
-      text-align: right;
-      font-size: 11px;
-      color: #4B5563;
-      line-height: 1.6;
-    }
-    .archive-badge {
-      display: inline-block;
-      background: #FEF3C7;
-      color: #92400E;
-      border: 1px solid #F59E0B;
-      font-size: 9px;
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 6px;
-    }
-    .doc-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-weight: 700;
-      color: #110C1D;
-    }
-    .title-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 16px;
-      margin-top: 18px;
-      margin-bottom: 18px;
-    }
-    .title-bar h1 {
-      margin: 0;
-      font-size: 24px;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      color: #110C1D;
-    }
-    .title-bar p {
-      margin: 4px 0 0;
-      font-size: 12px;
-      color: #6B7280;
-      max-width: 620px;
-    }
-    .print-actions {
-      display: flex;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-    .btn {
-      border: 0;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: #7C3AED;
-      color: #FFFFFF;
-    }
-    .btn-secondary {
-      background: #110C1D;
-      color: #FFFFFF;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 22px;
-    }
-    .kpi-card {
-      border: 1px solid #E9E3FA;
-      background: #FAF8FF;
-      border-radius: 12px;
-      padding: 12px 14px;
-      break-inside: avoid;
-    }
-    .kpi-label {
-      font-size: 9px;
-      font-weight: 900;
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-      color: #6D28D9;
-    }
-    .kpi-value {
-      font-size: 20px;
-      font-weight: 900;
-      color: #110C1D;
-      margin-top: 5px;
-      letter-spacing: -0.02em;
-    }
-    .kpi-sub {
-      font-size: 10px;
-      color: #6B7280;
-      margin-top: 2px;
-    }
-    .report-section {
-      margin-top: 22px;
-    }
-    .section-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 8px;
-      break-after: avoid;
-    }
-    .section-head h2 {
-      margin: 0;
-      font-size: 14px;
-      font-weight: 900;
-      color: #110C1D;
-    }
-    .row-count {
-      font-size: 10px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: #7C3AED;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 10.5px;
-      border: 1px solid #E5E7EB;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    thead {
-      display: table-header-group;
-    }
-    tr {
-      break-inside: avoid;
-    }
-    th {
-      background: #141020;
-      color: #FFFFFF;
-      text-align: left;
-      padding: 8px 9px;
-      font-size: 9px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-    td {
-      padding: 7px 9px;
-      border-bottom: 1px solid #F1F1F5;
-      vertical-align: top;
-      color: #1F2937;
-      word-break: break-word;
-    }
-    tbody tr:nth-child(even) td {
-      background: #FAFAFD;
-    }
-    .empty-cell {
-      text-align: center;
-      color: #6B7280;
-      padding: 20px;
-      font-style: italic;
-    }
-    .doc-footer {
-      margin-top: 28px;
-      padding-top: 14px;
-      border-top: 2px solid #EDE9FE;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 10px;
-      color: #6B7280;
-      break-inside: avoid;
-    }
-    .doc-footer strong {
-      color: #110C1D;
-    }
-    @media (max-width: 720px) {
-      body { padding: 14px; }
-      .letterhead, .title-bar, .doc-footer { flex-direction: column; align-items: flex-start; }
-      .doc-meta { text-align: left; }
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media print {
-      body { padding: 0; }
-      .print-actions { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  <div class="page-shell">
-    <div class="brand-ribbon"></div>
-    <header class="letterhead">
-      <div class="brand-block">
-        <img src="${escapeHtml(logoUrl)}" alt="CalebDeck" class="brand-logo" onerror="this.style.display='none'" />
-        <div>
-          <div class="brand-wordmark">Caleb<span>Deck</span></div>
-          <div class="brand-attribution">${escapeHtml(BRAND_CONFIG.attribution)}</div>
-          <div class="brand-domain">calebdeck.com · Official Legacy Archive Export</div>
+  return `
+    <style>
+      .archive-print-root * {
+        box-sizing: border-box;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .archive-print-page {
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        color: #110C1D;
+        background: #FFFFFF;
+        line-height: 1.45;
+        max-width: 1020px;
+        margin: 0 auto;
+        padding: 0;
+      }
+      .archive-print-page .cd-brand-ribbon {
+        height: 6px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #7C3AED 0%, #5B21B6 65%, #FCD34D 100%);
+        margin-bottom: 16px;
+      }
+      .archive-print-page .cd-letterhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding-bottom: 16px;
+        border-bottom: 2px solid #EDE9FE;
+      }
+      .archive-print-page .cd-brand-block {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .archive-print-page .cd-brand-logo {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        object-fit: cover;
+        border: 2px solid #7C3AED;
+        flex-shrink: 0;
+      }
+      .archive-print-page .cd-brand-wordmark {
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: #110C1D;
+        line-height: 1;
+      }
+      .archive-print-page .cd-brand-wordmark span {
+        color: #7C3AED;
+      }
+      .archive-print-page .cd-brand-attribution {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #5B21B6;
+        margin-top: 4px;
+      }
+      .archive-print-page .cd-brand-domain {
+        font-size: 9.5px;
+        color: #6B7280;
+        margin-top: 2px;
+      }
+      .archive-print-page .cd-doc-meta {
+        text-align: right;
+        font-size: 10.5px;
+        color: #4B5563;
+        line-height: 1.55;
+      }
+      .archive-print-page .cd-archive-badge {
+        display: inline-block;
+        background: #FEF3C7;
+        color: #92400E;
+        border: 1px solid #F59E0B;
+        font-size: 8.5px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        padding: 3px 9px;
+        border-radius: 999px;
+        margin-bottom: 5px;
+      }
+      .archive-print-page .cd-doc-code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-weight: 700;
+        color: #110C1D;
+      }
+      .archive-print-page .cd-title-bar {
+        margin-top: 16px;
+        margin-bottom: 16px;
+      }
+      .archive-print-page .cd-title-bar h1 {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        color: #110C1D;
+      }
+      .archive-print-page .cd-title-bar p {
+        margin: 4px 0 0;
+        font-size: 11.5px;
+        color: #6B7280;
+      }
+      .archive-print-page .cd-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .archive-print-page .cd-kpi-card {
+        border: 1px solid #E9E3FA;
+        background: #FAF8FF;
+        border-radius: 10px;
+        padding: 10px 12px;
+        break-inside: avoid;
+      }
+      .archive-print-page .cd-kpi-label {
+        font-size: 8.5px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+        color: #6D28D9;
+      }
+      .archive-print-page .cd-kpi-value {
+        font-size: 18px;
+        font-weight: 900;
+        color: #110C1D;
+        margin-top: 4px;
+        letter-spacing: -0.02em;
+      }
+      .archive-print-page .cd-kpi-sub {
+        font-size: 9.5px;
+        color: #6B7280;
+        margin-top: 2px;
+      }
+      .archive-print-page .cd-report-section {
+        margin-top: 18px;
+      }
+      .archive-print-page .cd-section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 7px;
+        break-after: avoid;
+      }
+      .archive-print-page .cd-section-head h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 900;
+        color: #110C1D;
+      }
+      .archive-print-page .cd-row-count {
+        font-size: 9.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #7C3AED;
+      }
+      .archive-print-page table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10px;
+        border: 1px solid #E5E7EB;
+      }
+      .archive-print-page thead {
+        display: table-header-group;
+      }
+      .archive-print-page tr {
+        break-inside: avoid;
+      }
+      .archive-print-page th {
+        background: #141020;
+        color: #FFFFFF;
+        text-align: left;
+        padding: 7px 8px;
+        font-size: 8.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .archive-print-page td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #F1F1F5;
+        vertical-align: top;
+        color: #1F2937;
+        word-break: break-word;
+      }
+      .archive-print-page tbody tr:nth-child(even) td {
+        background: #FAFAFD;
+      }
+      .archive-print-page .cd-empty-cell {
+        text-align: center;
+        color: #6B7280;
+        padding: 18px;
+        font-style: italic;
+      }
+      .archive-print-page .cd-doc-footer {
+        margin-top: 24px;
+        padding-top: 12px;
+        border-top: 2px solid #EDE9FE;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        font-size: 9.5px;
+        color: #6B7280;
+        break-inside: avoid;
+      }
+      .archive-print-page .cd-doc-footer strong {
+        color: #110C1D;
+      }
+      @media screen {
+        .archive-print-root {
+          position: fixed;
+          inset: 0;
+          z-index: 99999;
+          background: #F6F5F2;
+          overflow-y: auto;
+          -webkit-overflow-scrolling: touch;
+          padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 32px) 12px;
+        }
+        .archive-print-toolbar {
+          position: sticky;
+          top: 0;
+          z-index: 10;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          background: rgba(20, 16, 32, 0.96);
+          backdrop-filter: blur(12px);
+          color: #FFFFFF;
+          margin: 0 -12px 16px -12px;
+          padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px 16px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .archive-print-toolbar-title {
+          font-family: Inter, system-ui, -apple-system, sans-serif;
+          font-size: 13px;
+          font-weight: 800;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .archive-print-toolbar-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-shrink: 0;
+        }
+        .archive-print-btn {
+          border: 0;
+          border-radius: 10px;
+          padding: 9px 14px;
+          font-family: Inter, system-ui, -apple-system, sans-serif;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+        }
+        .archive-print-btn-primary {
+          background: #7C3AED;
+          color: #FFFFFF;
+        }
+        .archive-print-btn-close {
+          background: rgba(255, 255, 255, 0.14);
+          color: #FFFFFF;
+        }
+        .archive-print-page {
+          background: #FFFFFF;
+          border-radius: 16px;
+          padding: 20px;
+          box-shadow: 0 12px 32px rgba(17, 12, 29, 0.08);
+        }
+      }
+      @media (max-width: 640px) {
+        .archive-print-page .cd-letterhead,
+        .archive-print-page .cd-doc-footer {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+        .archive-print-page .cd-doc-meta {
+          text-align: left;
+        }
+        .archive-print-page .cd-kpi-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media print {
+        @page { size: auto; margin: 12mm 10mm; }
+        html, body {
+          height: auto !important;
+          max-width: none !important;
+          overflow: visible !important;
+          background: #FFFFFF !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+        body > *:not(.archive-print-root) { display: none !important; }
+        .archive-print-root {
+          position: static !important;
+          display: block !important;
+          background: #FFFFFF !important;
+          padding: 0 !important;
+          overflow: visible !important;
+        }
+        .archive-print-toolbar { display: none !important; }
+        .archive-print-page {
+          max-width: none !important;
+          padding: 0 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+        }
+      }
+    </style>
+    <div class="archive-print-toolbar">
+      <div class="archive-print-toolbar-title">CalebDeck Branded Report Preview</div>
+      <div class="archive-print-toolbar-actions">
+        <button type="button" class="archive-print-btn archive-print-btn-primary" data-archive-print-now>Print / Save PDF</button>
+        <button type="button" class="archive-print-btn archive-print-btn-close" data-archive-print-close>Close</button>
+      </div>
+    </div>
+    <main class="archive-print-page" aria-label="${escapeHtml(report.title)}">
+      <div class="cd-brand-ribbon"></div>
+      <header class="cd-letterhead">
+        <div class="cd-brand-block">
+          <img src="${escapeHtml(logoUrl)}" alt="CalebDeck" class="cd-brand-logo" onerror="this.style.display='none'" />
+          <div>
+            <div class="cd-brand-wordmark">Caleb<span>Deck</span></div>
+            <div class="cd-brand-attribution">${escapeHtml(BRAND_CONFIG.attribution)}</div>
+            <div class="cd-brand-domain">calebdeck.com · Official Legacy Archive Export</div>
+          </div>
         </div>
-      </div>
-      <div class="doc-meta">
-        <div class="archive-badge">${escapeHtml(report.badge)}</div>
-        <div>Doc Ref: <span class="doc-code">${escapeHtml(report.documentCode)}</span></div>
-        <div>Generated: ${escapeHtml(generatedAt)}</div>
-        <div>Prepared by: ${escapeHtml(report.preparedBy)}</div>
-      </div>
-    </header>
+        <div class="cd-doc-meta">
+          <div class="cd-archive-badge">${escapeHtml(report.badge)}</div>
+          <div>Doc Ref: <span class="cd-doc-code">${escapeHtml(report.documentCode)}</span></div>
+          <div>Generated: ${escapeHtml(generatedAt)}</div>
+          <div>Prepared by: ${escapeHtml(report.preparedBy)}</div>
+        </div>
+      </header>
 
-    <div class="title-bar">
-      <div>
+      <div class="cd-title-bar">
         <h1>${escapeHtml(report.title)}</h1>
         <p>${escapeHtml(report.subtitle)}</p>
       </div>
-      <div class="print-actions">
-        <button class="btn btn-primary" onclick="window.print()">Print / Save PDF</button>
-        <button class="btn btn-secondary" onclick="closeArchiveReport()">Close</button>
-      </div>
-    </div>
 
-    ${report.kpis.length > 0 ? `<div class="kpi-grid">${kpiCards}</div>` : ''}
+      ${report.kpis.length > 0 ? `<div class="cd-kpi-grid">${kpiCards}</div>` : ''}
 
-    ${sectionsHtml}
+      ${sectionsHtml}
 
-    <footer class="doc-footer">
-      <div>
-        <strong>CalebDeck</strong> · ${escapeHtml(BRAND_CONFIG.attribution)}
-        ${report.footnote ? `<br />${escapeHtml(report.footnote)}` : ''}
-      </div>
-      <div>Read-Only Historical Archive Record · Do Not Alter</div>
-    </footer>
-  </div>
-
-  <script>
-    function closeArchiveReport() {
-      try { window.close(); } catch (e) {}
-      setTimeout(function () {
-        if (!window.closed && window.history.length > 1) {
-          window.history.back();
-        }
-      }, 150);
-    }
-  </script>
-</body>
-</html>`;
+      <footer class="cd-doc-footer">
+        <div>
+          <strong>CalebDeck</strong> · ${escapeHtml(BRAND_CONFIG.attribution)}
+          ${report.footnote ? `<br />${escapeHtml(report.footnote)}` : ''}
+        </div>
+        <div>Read-Only Historical Archive Record · Do Not Alter</div>
+      </footer>
+    </main>
+  `;
 }
 
-function openOrPrintHtml(html: string): 'window' | 'iframe' {
-  const popup = window.open('', '_blank');
-  if (popup) {
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    popup.focus();
-    return 'window';
-  }
+/**
+ * Renders the CalebDeck-branded report in a full-screen top-level preview overlay
+ * and triggers native window.print() directly on the main window (matching
+ * src/services/statements.ts). Because the preview includes a synchronous
+ * "Print / Save PDF" button, even if iOS Safari / PWA suppresses auto-print
+ * after an async Firestore read, one tap opens the native iOS Print sheet 100%
+ * reliably.
+ */
+async function triggerNativePrint(title: string, fragmentHtml: string): Promise<void> {
+  if (archivePrintLock) return;
+  archivePrintLock = true;
 
-  // Fallback for iOS PWA / strict popup blockers: print via hidden iframe
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(iframe);
+  document.querySelectorAll('.archive-print-root').forEach((node) => node.remove());
 
-  const iframeDoc = iframe.contentWindow?.document;
-  if (iframeDoc && iframe.contentWindow) {
-    iframeDoc.open();
-    iframeDoc.write(html);
-    iframeDoc.close();
-    setTimeout(() => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } finally {
-        setTimeout(() => {
-          iframe.remove();
-        }, 1500);
-      }
-    }, 350);
-  } else {
-    iframe.remove();
+  const previousTitle = document.title;
+  const printRoot = document.createElement('div');
+  printRoot.className = 'archive-print-root';
+  printRoot.innerHTML = fragmentHtml;
+
+  document.title = `${title} — CalebDeck Archive`;
+  document.body.appendChild(printRoot);
+
+  let closed = false;
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    printRoot.remove();
+    document.title = previousTitle;
+    archivePrintLock = false;
+    window.removeEventListener('keydown', onKeyDown);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') cleanup();
+  };
+
+  const printBtn = printRoot.querySelector('[data-archive-print-now]');
+  const closeBtn = printRoot.querySelector('[data-archive-print-close]');
+
+  printBtn?.addEventListener('click', () => {
+    // Synchronous call inside user tap gesture — always honored by iOS Safari & PWA
+    window.print();
+  });
+  closeBtn?.addEventListener('click', cleanup);
+  window.addEventListener('keydown', onKeyDown);
+
+  await waitNextPaint();
+  try {
+    window.print();
+  } catch {
+    // User can still tap "Print / Save PDF" directly in the visible preview bar
   }
-  return 'iframe';
 }
 
 export async function printLegacyArchiveReport(
   vault: ArchiveVaultKey,
   context: ArchivePrintContext = {}
-): Promise<{ mode: 'window' | 'iframe'; recordCount: number }> {
+): Promise<{ recordCount: number }> {
   const preparedBy = context.preparedBy || 'CalebDeck Administrator';
   const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   let report: BrandedArchiveReport;
@@ -910,7 +975,7 @@ export async function printLegacyArchiveReport(
     };
   }
 
-  const html = buildBrandedArchiveHtml(report);
-  const mode = openOrPrintHtml(html);
-  return { mode, recordCount };
+  const fragment = buildBrandedArchiveFragment(report);
+  await triggerNativePrint(report.title, fragment);
+  return { recordCount };
 }
