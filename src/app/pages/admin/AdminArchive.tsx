@@ -2,21 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { collection, getCountFromServer } from 'firebase/firestore';
 import {
-  Archive,
   ArrowRight,
-  Clock,
   FileText,
+  Loader2,
   Lock,
+  Printer,
   ShoppingBag,
   Star,
   Users,
   UtensilsCrossed,
   Wifi,
 } from 'lucide-react';
+import { toast } from 'react-toastify';
 import { AdminLayout } from './AdminLayout';
 import { Card } from '../../components/design-system/Card';
 import { db } from '../../../services/firebase';
 import { useTheme } from '../../../context/ThemeContext';
+import { useAuth } from '../../../context/AuthContext';
+import { ArchiveVaultKey, printLegacyArchiveReport } from '../../../utils/archivePrint';
 
 interface ArchiveCounts {
   orders?: number;
@@ -29,8 +32,28 @@ interface ArchiveCounts {
 
 export default function AdminArchive() {
   const { adminTheme } = useTheme();
+  const { user } = useAuth();
   const isDark = adminTheme === 'dark';
   const [counts, setCounts] = useState<ArchiveCounts>({});
+  const [printingKey, setPrintingKey] = useState<ArchiveVaultKey | null>(null);
+
+  const handlePrintVault = async (vaultKey: ArchiveVaultKey) => {
+    if (printingKey) return;
+    setPrintingKey(vaultKey);
+    try {
+      const { mode, recordCount } = await printLegacyArchiveReport(vaultKey, {
+        preparedBy: user?.fullName || user?.displayName || user?.email || 'Administrator',
+        counts,
+      });
+      if (mode === 'iframe') {
+        toast.info(`Prepared CalebDeck branded print sheet (${recordCount.toLocaleString()} records).`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not generate branded archive report.');
+    } finally {
+      setPrintingKey(null);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -63,17 +86,29 @@ export default function AdminArchive() {
     };
   }, []);
 
-  const archiveModules = [
+  const archiveModules: Array<{
+    vaultKey: ArchiveVaultKey;
+    title: string;
+    badge: string;
+    countLabel: string;
+    description: string;
+    path: string;
+    secondaryPath?: string;
+    secondaryLabel?: string;
+    icon: React.ReactNode;
+  }> = [
     {
+      vaultKey: 'orders',
       title: 'Order History & Printable Receipts',
       badge: 'Accounting & Support',
       countLabel: counts.orders !== undefined ? `${counts.orders.toLocaleString()} total orders` : 'Full ledger',
       description:
-        'Search historical customer orders, inspect payment breakdowns, and export PDF receipts across past Food, Mart, and Fashion transactions.',
+        'Search historical customer orders, inspect payment breakdowns, and export CalebDeck-branded reports across past Food, Mart, and Fashion transactions.',
       path: '/admin/history',
       icon: <FileText className="w-5 h-5" />,
     },
     {
+      vaultKey: 'calebnet',
       title: 'Legacy CalebNet Transactions',
       badge: 'Discontinued · Read-Only',
       countLabel:
@@ -86,6 +121,7 @@ export default function AdminArchive() {
       icon: <Wifi className="w-5 h-5" />,
     },
     {
+      vaultKey: 'riders',
       title: 'Legacy Campus Riders & Payouts',
       badge: 'Historical Ops',
       countLabel:
@@ -96,6 +132,7 @@ export default function AdminArchive() {
       icon: <Users className="w-5 h-5" />,
     },
     {
+      vaultKey: 'mart_inventory',
       title: 'Legacy CalebDeck Mart Catalog',
       badge: 'Discontinued · Read-Only',
       countLabel:
@@ -108,6 +145,7 @@ export default function AdminArchive() {
       icon: <ShoppingBag className="w-5 h-5" />,
     },
     {
+      vaultKey: 'menu',
       title: 'Legacy Cafeteria Menu & Combos',
       badge: 'Discontinued · Read-Only',
       countLabel:
@@ -120,6 +158,7 @@ export default function AdminArchive() {
       icon: <UtensilsCrossed className="w-5 h-5" />,
     },
     {
+      vaultKey: 'reviews',
       title: 'Historical Campus Delivery Reviews',
       badge: 'Verified Feedback',
       countLabel:
@@ -137,6 +176,21 @@ export default function AdminArchive() {
     <AdminLayout
       title="Legacy Archive Vault"
       subtitle="Preserved historical records from CalebDeck's concluded Chapter I campus operations."
+      actions={
+        <button
+          type="button"
+          onClick={() => handlePrintVault('all_summary')}
+          disabled={printingKey !== null}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-bold shadow-sm disabled:opacity-60 transition-colors cursor-pointer"
+        >
+          {printingKey === 'all_summary' ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Printer className="w-4 h-4" />
+          )}
+          <span>{printingKey === 'all_summary' ? 'Preparing...' : 'Print Archive Summary'}</span>
+        </button>
+      }
     >
       {/* Archive Integrity Guarantee Banner */}
       <div
@@ -210,27 +264,49 @@ export default function AdminArchive() {
             </div>
 
             <div
-              className={`mt-5 pt-3.5 border-t flex items-center justify-between gap-2 text-xs font-bold ${
+              className={`mt-5 pt-3.5 border-t space-y-2.5 text-xs font-bold ${
                 isDark ? 'border-white/10' : 'border-gray-100'
               }`}
             >
-              <Link
-                to={mod.path}
-                className="inline-flex items-center gap-1.5 text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
-              >
-                <span>Inspect Records</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-
-              {mod.secondaryPath && mod.secondaryLabel && (
+              <div className="flex items-center justify-between gap-2">
                 <Link
-                  to={mod.secondaryPath}
-                  className={`hover:underline ${
-                    isDark ? 'text-white/55 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                  to={mod.path}
+                  className="inline-flex items-center gap-1.5 text-[#7C3AED] dark:text-[#C4B5FD] hover:underline"
+                >
+                  <span>Inspect Records</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => handlePrintVault(mod.vaultKey)}
+                  disabled={printingKey !== null}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-60 ${
+                    isDark
+                      ? 'border-[#7C3AED]/40 bg-[#7C3AED]/15 text-[#C4B5FD] hover:bg-[#7C3AED]/25'
+                      : 'border-[#7C3AED]/25 bg-[#7C3AED]/8 text-[#6D28D9] hover:bg-[#7C3AED]/15'
                   }`}
                 >
-                  {mod.secondaryLabel}
-                </Link>
+                  {printingKey === mod.vaultKey ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Printer className="w-3.5 h-3.5" />
+                  )}
+                  <span>{printingKey === mod.vaultKey ? 'Preparing...' : 'Print Report'}</span>
+                </button>
+              </div>
+
+              {mod.secondaryPath && mod.secondaryLabel && (
+                <div className="flex items-center justify-between pt-1">
+                  <Link
+                    to={mod.secondaryPath}
+                    className={`text-[11px] hover:underline ${
+                      isDark ? 'text-white/55 hover:text-white' : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                  >
+                    Also inspect: {mod.secondaryLabel} →
+                  </Link>
+                </div>
               )}
             </div>
           </Card>

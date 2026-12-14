@@ -11,7 +11,7 @@ body {
 /* Fix for PWA Safe Area / Notch on iOS devices */
 header.sticky.top-0, 
 nav.sticky.top-0 {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
 }
 
 /* Architectural grid & marquee utilities for CalebDeck Homepage */
