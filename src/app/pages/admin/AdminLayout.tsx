@@ -21,6 +21,8 @@ import {
   Moon,
   ExternalLink,
   Lock,
+  Printer,
+  Loader2,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useTheme } from '../../../context/ThemeContext';
@@ -32,6 +34,7 @@ import {
 } from '../../../services/messaging';
 import { subscribeToOpenIncidentCount } from '../../../services/monitoring';
 import { BRAND_CONFIG } from '../../../config/brand';
+import { PATH_TO_ARCHIVE_VAULT, printLegacyArchiveReport } from '../../../utils/archivePrint';
 import { toast } from 'react-toastify';
 
 interface AdminLayoutProps {
@@ -186,6 +189,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const [enablingPush, setEnablingPush] = useState(false);
   const [showBlockedPushNotice, setShowBlockedPushNotice] = useState(false);
   const [openIncidentCount, setOpenIncidentCount] = useState(0);
+  const [printingArchive, setPrintingArchive] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -195,6 +199,24 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
   const isDark = adminTheme === 'dark';
   const isLegacySubpage = ARCHIVE_PATHS.has(location.pathname);
+
+  const handlePrintCurrentArchive = async () => {
+    const vaultKey = PATH_TO_ARCHIVE_VAULT[location.pathname];
+    if (!vaultKey || printingArchive) return;
+    setPrintingArchive(true);
+    try {
+      const { mode, recordCount } = await printLegacyArchiveReport(vaultKey, {
+        preparedBy: user?.fullName || user?.displayName || user?.email || 'Administrator',
+      });
+      if (mode === 'iframe') {
+        toast.info(`Prepared CalebDeck branded print sheet (${recordCount.toLocaleString()} records).`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to generate branded archive print report.');
+    } finally {
+      setPrintingArchive(false);
+    }
+  };
 
   const navGroups = [
     {
@@ -396,14 +418,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Architectural Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-64 h-[100dvh] flex flex-col border-r transition-transform duration-300 ease-in-out lg:transform-none ${
+        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-64 h-[100dvh] flex flex-col border-r transition-transform duration-300 ease-in-out lg:transform-none print:hidden ${
           isDark ? 'bg-[#141020] border-white/10' : 'bg-white border-gray-200/90'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         <div
-          className={`px-5 py-5 border-b flex items-center justify-between ${
+          className={`px-5 pb-5 border-b flex items-center justify-between ${
             isDark ? 'border-white/10' : 'border-gray-100'
           }`}
+          style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.25rem)' }}
         >
           <div>
             <Logo size="md" />
@@ -485,9 +508,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
         {/* Sidebar Footer */}
         <div
-          className={`p-4 border-t space-y-3 ${
+          className={`px-4 pt-4 border-t space-y-3 ${
             isDark ? 'border-white/10' : 'border-gray-100'
           }`}
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
         >
           <div className="flex items-center gap-2.5">
             <img
@@ -548,50 +572,19 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col h-[100dvh] overflow-y-auto overflow-x-hidden relative">
-        {pushPermissionStatus === 'default' && (
-          <div className="bg-[#7C3AED] text-white py-2.5 px-5 text-center text-xs sm:text-sm font-semibold flex flex-col sm:flex-row justify-center items-center gap-3 z-40">
-            <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4" />
-              <span>Enable browser push alerts to receive live Fashion order &amp; platform notifications.</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleEnablePush}
-              disabled={enablingPush}
-              className="bg-[#FCD34D] text-[#110C1D] font-bold px-3.5 py-1 rounded-full text-xs hover:bg-[#FDE047] disabled:opacity-50 transition-colors"
-            >
-              {enablingPush ? 'Enabling...' : 'Enable Alerts'}
-            </button>
-          </div>
-        )}
-
-        {showBlockedPushNotice && (
-          <div className="bg-amber-600 text-white py-2.5 px-5 text-xs sm:text-sm font-medium flex justify-between items-center gap-3 z-40">
-            <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 shrink-0" />
-              <span>
-                Push notifications are blocked in your browser/device settings. Allow notifications for CalebDeck to receive live alerts.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowBlockedPushNotice(false)}
-              className="text-white hover:text-white/80 px-2 font-bold"
-              aria-label="Dismiss"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Top Header */}
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-y-auto overflow-x-hidden relative print:h-auto print:overflow-visible">
+        {/* Top Header — explicit iOS PWA safe-area top inset so controls clear the iPhone notch & signal bar */}
         <header
-          className={`px-4 lg:px-8 py-3.5 sticky top-0 z-30 border-b backdrop-blur-xl ${
+          className={`lg:px-8 pb-3.5 sticky top-0 z-30 border-b backdrop-blur-xl print:hidden ${
             isDark
-              ? 'bg-[#141020]/90 border-white/10'
-              : 'bg-white/90 border-gray-200/90'
+              ? 'bg-[#141020]/92 border-white/10'
+              : 'bg-white/92 border-gray-200/90'
           }`}
+          style={{
+            paddingTop: 'calc(env(safe-area-inset-top, 0px) + 0.875rem)',
+            paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))',
+            paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))',
+          }}
         >
           <div className="flex items-center justify-between gap-3 max-w-7xl mx-auto">
             <button
@@ -691,12 +684,51 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+        <main
+          className="flex-1 p-4 sm:p-6 lg:p-8"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }}
+        >
           <div className="max-w-7xl mx-auto space-y-6">
+            {pushPermissionStatus === 'default' && (
+              <div className="bg-[#7C3AED] text-white py-2.5 px-4 rounded-2xl text-center text-xs sm:text-sm font-semibold flex flex-col sm:flex-row justify-between items-center gap-3 print:hidden">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 shrink-0" />
+                  <span>Enable browser push alerts to receive live Fashion order &amp; platform notifications.</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleEnablePush}
+                  disabled={enablingPush}
+                  className="bg-[#FCD34D] text-[#110C1D] font-bold px-3.5 py-1.5 rounded-full text-xs hover:bg-[#FDE047] disabled:opacity-50 transition-colors shrink-0"
+                >
+                  {enablingPush ? 'Enabling...' : 'Enable Alerts'}
+                </button>
+              </div>
+            )}
+
+            {showBlockedPushNotice && (
+              <div className="bg-amber-600 text-white py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-medium flex justify-between items-center gap-3 print:hidden">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 shrink-0" />
+                  <span>
+                    Push notifications are blocked in your browser/device settings. Allow notifications for CalebDeck to receive live alerts.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockedPushNotice(false)}
+                  className="text-white hover:text-white/80 px-2 font-bold"
+                  aria-label="Dismiss"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
             {/* Automatic Historical Archive Safeguard Banner on Legacy Routes */}
             {isLegacySubpage && (
               <div
-                className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden ${
                   isDark
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
                     : 'bg-amber-50 border-amber-200 text-amber-900'
@@ -711,18 +743,33 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                       Historical Archive Record · Discontinued Chapter I Service
                     </p>
                     <p className="text-xs opacity-85 mt-0.5">
-                      New customer transactions for this legacy service are disabled. Records are preserved for historical inspection, audit, and accounting.
+                      New customer transactions for this legacy service are disabled. Records are preserved for historical inspection, branded printing, and accounting.
                     </p>
                   </div>
                 </div>
 
-                <Link
-                  to="/admin/archive"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 transition-colors shrink-0 self-start sm:self-auto"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Legacy Archive Vault</span>
-                </Link>
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handlePrintCurrentArchive}
+                    disabled={printingArchive}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white shadow-sm disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    {printingArchive ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Printer className="w-3.5 h-3.5" />
+                    )}
+                    <span>{printingArchive ? 'Preparing...' : 'Print Branded Report'}</span>
+                  </button>
+                  <Link
+                    to="/admin/archive"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 transition-colors"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Legacy Archive Vault</span>
+                  </Link>
+                </div>
               </div>
             )}
 
