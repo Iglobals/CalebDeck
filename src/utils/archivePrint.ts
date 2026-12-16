@@ -129,13 +129,285 @@ async function safeFetchCollection(
   }
 }
 
-let archivePrintLock = false;
-
-function waitNextPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  });
+function pdfSafeText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/₦/g, 'NGN ')
+    .replace(/★/g, '*')
+    .replace(/—/g, '-')
+    .replace(/–/g, '-')
+    .replace(/·/g, '|')
+    .replace(/’/g, "'")
+    .replace(/“|”/g, '"')
+    .replace(/[^\x20-\x7E\n]/g, '');
 }
+
+let cachedLogoDataUrl: string | null | undefined;
+
+async function loadLogoDataUrl(): Promise<string | null> {
+  if (cachedLogoDataUrl !== undefined) return cachedLogoDataUrl;
+  try {
+    const res = await fetch('/calebdeck-logo.jpeg');
+    if (!res.ok) {
+      cachedLogoDataUrl = null;
+      return null;
+    }
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+    cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    cachedLogoDataUrl = null;
+    return null;
+  }
+}
+
+async function generateBrandedPdfFile(report: BrandedArchiveReport): Promise<File> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
+  const maxCols = report.sections.reduce((m, s) => Math.max(m, s.columns.length), 0);
+  const orientation: 'landscape' | 'portrait' = maxCols >= 6 ? 'landscape' : 'portrait';
+
+  const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 12;
+  const contentWidth = pageWidth - marginX * 2;
+
+  // Brand ribbon (Purple + Gold)
+  doc.setFillColor(124, 58, 237);
+  doc.rect(marginX, 10, contentWidth * 0.78, 2.2, 'F');
+  doc.setFillColor(252, 211, 77);
+  doc.rect(marginX + contentWidth * 0.78, 10, contentWidth * 0.22, 2.2, 'F');
+
+  // Logo + Brand wordmark
+  const logoDataUrl = await loadLogoDataUrl();
+  let textStartX = marginX;
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'JPEG', marginX, 15.5, 13, 13);
+      textStartX = marginX + 16;
+    } catch {
+      textStartX = marginX;
+    }
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(17, 12, 29);
+  doc.text('Caleb', textStartX, 21.5);
+  const calebWidth = doc.getTextWidth('Caleb');
+  doc.setTextColor(124, 58, 237);
+  doc.text('Deck', textStartX + calebWidth, 21.5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(91, 33, 182);
+  doc.text(pdfSafeText(BRAND_CONFIG.attribution), textStartX, 25.8);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(107, 114, 128);
+  doc.text('calebdeck.com | Official Legacy Archive Export', textStartX, 29.2);
+
+  // Right-aligned document metadata
+  const generatedAt = new Date().toLocaleString('en-NG', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(146, 64, 14);
+  doc.text(pdfSafeText(report.badge).toUpperCase(), pageWidth - marginX, 18, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(75, 85, 99);
+  doc.text(`Doc Ref: ${pdfSafeText(report.documentCode)}`, pageWidth - marginX, 22.3, {
+    align: 'right',
+  });
+  doc.text(`Generated: ${pdfSafeText(generatedAt)}`, pageWidth - marginX, 26.1, {
+    align: 'right',
+  });
+  doc.text(`Prepared by: ${pdfSafeText(report.preparedBy)}`, pageWidth - marginX, 29.9, {
+    align: 'right',
+  });
+
+  // Divider line
+  doc.setDrawColor(237, 233, 254);
+  doc.setLineWidth(0.5);
+  doc.line(marginX, 33, pageWidth - marginX, 33);
+
+  // Report Title & Subtitle
+  let cursorY = 40;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(17, 12, 29);
+  doc.text(pdfSafeText(report.title), marginX, cursorY);
+
+  cursorY += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(107, 114, 128);
+  const subtitleLines = doc.splitTextToSize(pdfSafeText(report.subtitle), contentWidth);
+  doc.text(subtitleLines, marginX, cursorY);
+  cursorY += subtitleLines.length * 4 + 3;
+
+  // KPI Summary Cards
+  if (report.kpis.length > 0) {
+    const cols = Math.min(4, report.kpis.length);
+    const gap = 3.5;
+    const cardW = (contentWidth - gap * (cols - 1)) / cols;
+    const cardH = 16;
+
+    report.kpis.slice(0, 4).forEach((kpi, idx) => {
+      const x = marginX + idx * (cardW + gap);
+      doc.setFillColor(250, 248, 255);
+      doc.setDrawColor(233, 227, 250);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(x, cursorY, cardW, cardH, 2.5, 2.5, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.8);
+      doc.setTextColor(109, 40, 217);
+      doc.text(pdfSafeText(kpi.label).toUpperCase(), x + 3.5, cursorY + 5.2);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(17, 12, 29);
+      doc.text(pdfSafeText(kpi.value), x + 3.5, cursorY + 12.2);
+    });
+    cursorY += cardH + 7;
+  }
+
+  // Sections & AutoTables
+  for (const sec of report.sections) {
+    if (cursorY > pageHeight - 36) {
+      doc.addPage();
+      cursorY = 16;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(17, 12, 29);
+    doc.text(pdfSafeText(sec.title), marginX, cursorY);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(124, 58, 237);
+    doc.text(
+      `${sec.rows.length.toLocaleString()} RECORD${sec.rows.length === 1 ? '' : 'S'}`,
+      pageWidth - marginX,
+      cursorY,
+      { align: 'right' }
+    );
+    cursorY += 3;
+
+    const head = [sec.columns.map((c) => pdfSafeText(c).toUpperCase())];
+    const body =
+      sec.rows.length > 0
+        ? sec.rows.map((r) => r.map((cell) => pdfSafeText(cell)))
+        : [
+            [
+              {
+                content: pdfSafeText(
+                  sec.emptyMessage || 'No historical records found in this vault.'
+                ),
+                colSpan: sec.columns.length,
+                styles: { halign: 'center', fontStyle: 'italic', textColor: [107, 114, 128] },
+              },
+            ],
+          ];
+
+    autoTable(doc, {
+      startY: cursorY,
+      head,
+      body: body as any,
+      margin: { left: marginX, right: marginX, top: 14, bottom: 16 },
+      theme: 'grid',
+      styles: {
+        font: 'helvetica',
+        fontSize: maxCols >= 7 ? 7.5 : 8.5,
+        cellPadding: { top: 2.4, right: 2.5, bottom: 2.4, left: 2.5 },
+        textColor: [31, 41, 55],
+        lineColor: [236, 236, 242],
+        lineWidth: 0.2,
+        overflow: 'linebreak',
+        valign: 'middle',
+      },
+      headStyles: {
+        fillColor: [20, 16, 32],
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: maxCols >= 7 ? 7 : 7.8,
+        halign: 'left',
+      },
+      alternateRowStyles: {
+        fillColor: [250, 250, 253],
+      },
+      showHead: 'everyPage',
+    });
+
+    cursorY = ((doc as any).lastAutoTable?.finalY || cursorY) + 8;
+  }
+
+  // Footnote & Page Numbers on every page
+  const totalPages = doc.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(237, 233, 254);
+    doc.setLineWidth(0.4);
+    doc.line(marginX, pageHeight - 12, pageWidth - marginX, pageHeight - 12);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text(
+      pdfSafeText(
+        `CalebDeck | ${BRAND_CONFIG.attribution} | Read-Only Historical Archive Record`
+      ),
+      marginX,
+      pageHeight - 7.5
+    );
+    doc.text(`Page ${i} of ${totalPages}`, pageWidth - marginX, pageHeight - 7.5, {
+      align: 'right',
+    });
+  }
+
+  const blob = doc.output('blob');
+  const fileName = `${report.documentCode}.pdf`;
+  return new File([blob], fileName, { type: 'application/pdf' });
+}
+
+function isCompactColumn(header: string): boolean {
+  const h = header.toLowerCase();
+  return (
+    h.includes('date') ||
+    h.includes('order id') ||
+    h.includes('phone') ||
+    h.includes('type') ||
+    h.includes('status') ||
+    h.includes('total') ||
+    h.includes('amount') ||
+    h.includes('price') ||
+    h.includes('rating') ||
+    h.includes('network') ||
+    h.includes('count') ||
+    h.includes('deliveries')
+  );
+}
+
+let archivePrintLock = false;
 
 export function buildBrandedArchiveFragment(report: BrandedArchiveReport): string {
   const origin =
@@ -165,13 +437,21 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
 
   const sectionsHtml = report.sections
     .map((sec) => {
-      const headers = sec.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join('');
+      const compactFlags = sec.columns.map(isCompactColumn);
+      const headers = sec.columns
+        .map((c, idx) => `<th class="${compactFlags[idx] ? 'cd-nowrap' : ''}">${escapeHtml(c)}</th>`)
+        .join('');
       const bodyRows =
         sec.rows.length > 0
           ? sec.rows
               .map(
                 (row) =>
-                  `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`
+                  `<tr>${row
+                    .map(
+                      (cell, idx) =>
+                        `<td class="${compactFlags[idx] ? 'cd-nowrap' : 'cd-wrap'}">${escapeHtml(cell)}</td>`
+                    )
+                    .join('')}</tr>`
               )
               .join('')
           : `<tr><td colspan="${sec.columns.length}" class="cd-empty-cell">${escapeHtml(
@@ -182,14 +462,19 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         <section class="cd-report-section">
           <div class="cd-section-head">
             <h2>${escapeHtml(sec.title)}</h2>
-            <span class="cd-row-count">${sec.rows.length.toLocaleString()} record${
-              sec.rows.length === 1 ? '' : 's'
-            }</span>
+            <div class="cd-section-meta">
+              <span class="cd-swipe-hint">Swipe table →</span>
+              <span class="cd-row-count">${sec.rows.length.toLocaleString()} record${
+                sec.rows.length === 1 ? '' : 's'
+              }</span>
+            </div>
           </div>
-          <table>
-            <thead><tr>${headers}</tr></thead>
-            <tbody>${bodyRows}</tbody>
-          </table>
+          <div class="cd-table-wrap">
+            <table>
+              <thead><tr>${headers}</tr></thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          </div>
         </section>
       `;
     })
@@ -207,7 +492,7 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         color: #110C1D;
         background: #FFFFFF;
         line-height: 1.45;
-        max-width: 1020px;
+        max-width: 1080px;
         margin: 0 auto;
         padding: 0;
       }
@@ -338,14 +623,27 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        margin-bottom: 7px;
+        gap: 8px;
+        margin-bottom: 8px;
         break-after: avoid;
       }
       .archive-print-page .cd-section-head h2 {
         margin: 0;
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 900;
         color: #110C1D;
+      }
+      .archive-print-page .cd-section-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .archive-print-page .cd-swipe-hint {
+        display: none;
+        font-size: 9.5px;
+        font-weight: 700;
+        color: #6B7280;
       }
       .archive-print-page .cd-row-count {
         font-size: 9.5px;
@@ -354,11 +652,18 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         letter-spacing: 0.1em;
         color: #7C3AED;
       }
+      .archive-print-page .cd-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border: 1px solid #E5E7EB;
+        border-radius: 10px;
+      }
       .archive-print-page table {
         width: 100%;
+        min-width: 720px;
         border-collapse: collapse;
-        font-size: 10px;
-        border: 1px solid #E5E7EB;
+        font-size: 11px;
       }
       .archive-print-page thead {
         display: table-header-group;
@@ -370,18 +675,26 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         background: #141020;
         color: #FFFFFF;
         text-align: left;
-        padding: 7px 8px;
-        font-size: 8.5px;
+        padding: 9px 10px;
+        font-size: 9px;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.08em;
+        white-space: nowrap;
       }
       .archive-print-page td {
-        padding: 6px 8px;
+        padding: 8px 10px;
         border-bottom: 1px solid #F1F1F5;
         vertical-align: top;
         color: #1F2937;
-        word-break: break-word;
+      }
+      .archive-print-page .cd-nowrap {
+        white-space: nowrap;
+      }
+      .archive-print-page .cd-wrap {
+        word-break: normal;
+        overflow-wrap: break-word;
+        min-width: 110px;
       }
       .archive-print-page tbody tr:nth-child(even) td {
         background: #FAFAFD;
@@ -414,8 +727,9 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
           z-index: 99999;
           background: #F6F5F2;
           overflow-y: auto;
+          overflow-x: hidden;
           -webkit-overflow-scrolling: touch;
-          padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 32px) 12px;
+          padding: 0 10px calc(env(safe-area-inset-bottom, 0px) + 32px) 10px;
         }
         .archive-print-toolbar {
           position: sticky;
@@ -424,17 +738,17 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 10px;
+          gap: 8px;
           background: rgba(20, 16, 32, 0.96);
           backdrop-filter: blur(12px);
           color: #FFFFFF;
-          margin: 0 -12px 16px -12px;
-          padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px 16px;
+          margin: 0 -10px 14px -10px;
+          padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 12px 14px;
           border-bottom: 1px solid rgba(255, 255, 255, 0.12);
         }
         .archive-print-toolbar-title {
           font-family: Inter, system-ui, -apple-system, sans-serif;
-          font-size: 13px;
+          font-size: 12.5px;
           font-weight: 800;
           white-space: nowrap;
           overflow: hidden;
@@ -443,21 +757,30 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         .archive-print-toolbar-actions {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
           flex-shrink: 0;
         }
         .archive-print-btn {
           border: 0;
           border-radius: 10px;
-          padding: 9px 14px;
+          padding: 9px 13px;
           font-family: Inter, system-ui, -apple-system, sans-serif;
           font-size: 12px;
           font-weight: 800;
           cursor: pointer;
+          white-space: nowrap;
+        }
+        .archive-print-btn:disabled {
+          opacity: 0.6;
+          cursor: wait;
         }
         .archive-print-btn-primary {
           background: #7C3AED;
           color: #FFFFFF;
+        }
+        .archive-print-btn-secondary {
+          background: rgba(252, 211, 77, 0.18);
+          color: #FCD34D;
         }
         .archive-print-btn-close {
           background: rgba(255, 255, 255, 0.14);
@@ -466,11 +789,11 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         .archive-print-page {
           background: #FFFFFF;
           border-radius: 16px;
-          padding: 20px;
+          padding: 18px;
           box-shadow: 0 12px 32px rgba(17, 12, 29, 0.08);
         }
       }
-      @media (max-width: 640px) {
+      @media (max-width: 720px) {
         .archive-print-page .cd-letterhead,
         .archive-print-page .cd-doc-footer {
           flex-direction: column;
@@ -482,9 +805,15 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
         .archive-print-page .cd-kpi-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
+        .archive-print-page .cd-swipe-hint {
+          display: inline;
+        }
+        .archive-print-btn-desktop-print {
+          display: none;
+        }
       }
       @media print {
-        @page { size: auto; margin: 12mm 10mm; }
+        @page { size: landscape; margin: 10mm; }
         html, body {
           height: auto !important;
           max-width: none !important;
@@ -508,12 +837,22 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
           border-radius: 0 !important;
           box-shadow: none !important;
         }
+        .archive-print-page .cd-table-wrap {
+          overflow: visible !important;
+          border-radius: 0 !important;
+        }
+        .archive-print-page table {
+          min-width: 0 !important;
+          width: 100% !important;
+          font-size: 9px !important;
+        }
       }
     </style>
     <div class="archive-print-toolbar">
-      <div class="archive-print-toolbar-title">CalebDeck Branded Report Preview</div>
+      <div class="archive-print-toolbar-title">Archive Report</div>
       <div class="archive-print-toolbar-actions">
-        <button type="button" class="archive-print-btn archive-print-btn-primary" data-archive-print-now>Print / Save PDF</button>
+        <button type="button" class="archive-print-btn archive-print-btn-primary" data-archive-save-pdf disabled>Building PDF...</button>
+        <button type="button" class="archive-print-btn archive-print-btn-secondary archive-print-btn-desktop-print" data-archive-print-now>Print</button>
         <button type="button" class="archive-print-btn archive-print-btn-close" data-archive-print-close>Close</button>
       </div>
     </div>
@@ -556,15 +895,32 @@ export function buildBrandedArchiveFragment(report: BrandedArchiveReport): strin
   `;
 }
 
+function downloadPdfBlob(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 /**
- * Renders the CalebDeck-branded report in a full-screen top-level preview overlay
- * and triggers native window.print() directly on the main window (matching
- * src/services/statements.ts). Because the preview includes a synchronous
- * "Print / Save PDF" button, even if iOS Safari / PWA suppresses auto-print
- * after an async Firestore read, one tap opens the native iOS Print sheet 100%
- * reliably.
+ * Renders the CalebDeck-branded preview overlay AND pre-builds a real vector
+ * PDF (via jsPDF + jspdf-autotable).
+ *
+ * On iPhone Home Screen PWA (standalone mode), Apple disables window.print().
+ * Because the PDF File is pre-built before the user taps "Save / Print PDF",
+ * tapping the button calls navigator.share({ files: [pdfFile] }) synchronously
+ * inside the user tap gesture — immediately opening the native iOS Share Sheet
+ * with AirPrint, Save to Files, WhatsApp, Mail, etc.
  */
-async function triggerNativePrint(title: string, fragmentHtml: string): Promise<void> {
+async function openBrandedArchivePreview(
+  report: BrandedArchiveReport,
+  fragmentHtml: string
+): Promise<void> {
   if (archivePrintLock) return;
   archivePrintLock = true;
 
@@ -575,10 +931,12 @@ async function triggerNativePrint(title: string, fragmentHtml: string): Promise<
   printRoot.className = 'archive-print-root';
   printRoot.innerHTML = fragmentHtml;
 
-  document.title = `${title} — CalebDeck Archive`;
+  document.title = `${report.title} — CalebDeck Archive`;
   document.body.appendChild(printRoot);
 
   let closed = false;
+  let readyPdfFile: File | null = null;
+
   const cleanup = () => {
     if (closed) return;
     closed = true;
@@ -592,21 +950,57 @@ async function triggerNativePrint(title: string, fragmentHtml: string): Promise<
     if (e.key === 'Escape') cleanup();
   };
 
-  const printBtn = printRoot.querySelector('[data-archive-print-now]');
-  const closeBtn = printRoot.querySelector('[data-archive-print-close]');
+  const savePdfBtn = printRoot.querySelector<HTMLButtonElement>('[data-archive-save-pdf]');
+  const printBtn = printRoot.querySelector<HTMLButtonElement>('[data-archive-print-now]');
+  const closeBtn = printRoot.querySelector<HTMLButtonElement>('[data-archive-print-close]');
 
   printBtn?.addEventListener('click', () => {
-    // Synchronous call inside user tap gesture — always honored by iOS Safari & PWA
     window.print();
   });
   closeBtn?.addEventListener('click', cleanup);
   window.addEventListener('keydown', onKeyDown);
 
-  await waitNextPaint();
+  savePdfBtn?.addEventListener('click', () => {
+    if (!readyPdfFile) return;
+
+    const canShareFiles =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [readyPdfFile] });
+
+    if (canShareFiles) {
+      // Called synchronously inside tap gesture — opens native iOS Share Sheet (Print + Save to Files)
+      navigator
+        .share({
+          files: [readyPdfFile],
+          title: `${report.title} — CalebDeck Archive`,
+        })
+        .catch((err: any) => {
+          if (err?.name !== 'AbortError') {
+            downloadPdfBlob(readyPdfFile!);
+          }
+        });
+      return;
+    }
+
+    downloadPdfBlob(readyPdfFile);
+  });
+
+  // Pre-build the real PDF immediately while the user reviews the preview
   try {
-    window.print();
-  } catch {
-    // User can still tap "Print / Save PDF" directly in the visible preview bar
+    readyPdfFile = await generateBrandedPdfFile(report);
+    if (!closed && savePdfBtn) {
+      savePdfBtn.disabled = false;
+      savePdfBtn.textContent = 'Save / Print PDF';
+    }
+  } catch (err) {
+    console.error('[archivePrint] PDF generation failed:', err);
+    if (!closed && savePdfBtn) {
+      savePdfBtn.disabled = false;
+      savePdfBtn.textContent = 'Print Report';
+      savePdfBtn.onclick = () => window.print();
+    }
   }
 }
 
@@ -976,6 +1370,6 @@ export async function printLegacyArchiveReport(
   }
 
   const fragment = buildBrandedArchiveFragment(report);
-  await triggerNativePrint(report.title, fragment);
+  await openBrandedArchivePreview(report, fragment);
   return { recordCount };
 }
