@@ -257,11 +257,20 @@ export function PaperBagHamburger() {
       <div
         className={`bag-wrapper ${isOpen ? "flipped" : "idle"}`}
         onClick={handleToggle}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            handleToggle();
+          }
+        }}
         role="button"
-        aria-label="Toggle navigation"
+        tabIndex={0}
+        aria-label="CalebDeck! Toggle navigation menu"
         aria-expanded={isOpen}
       >
-        <PaperBagSVG />
+        <span aria-hidden="true">
+          <PaperBagSVG />
+        </span>
       </div>
 
       <div className="spill-zone">

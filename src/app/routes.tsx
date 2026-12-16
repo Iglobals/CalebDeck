@@ -7,12 +7,13 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RouteErrorBoundary, FriendlyErrorFallback } from './components/RouteErrorBoundary';
 import { DiscontinuedServicePage } from './components/DiscontinuedServicePage';
 import { RootWrapper } from './components/RootWrapper';
+import { Logo } from './components/design-system/Logo';
 import { lazyWithRetry, lazyRoute, installVitePreloadErrorHandler } from '../utils/lazyWithRetry';
+import LandingPage from './pages/student/LandingPage';
 
 installVitePreloadErrorHandler();
 
 // --- Lazy Load Student Pages ---
-const LandingPage = lazyWithRetry(() => import("./pages/student/LandingPage"), "LandingPage");
 const OrderSuccess = lazyWithRetry(() => import("./pages/student/OrderSuccess"), "OrderSuccess");
 const MartCart = lazyWithRetry(() => import("./pages/student/MartCart"), "MartCart");
 
@@ -72,12 +73,10 @@ const RiderWallet = lazyWithRetry(() => import("./pages/rider/RiderWallet"), "Ri
 
 const SuspenseFallback = () => (
   <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#121212] flex flex-col items-center justify-center gap-5">
-    <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-lg">
-      <img src="/calebdeck-logo.jpeg" alt="CalebDeck" className="w-full h-full object-cover" />
-    </div>
+    <Logo size="lg" />
     <div className="flex flex-col items-center gap-2">
       <div className="w-8 h-8 rounded-full border-4 border-[#7C3AED]/20 border-t-[#7C3AED] animate-spin" />
-      <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 animate-pulse">Loading CalebDeck...</p>
+      <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Loading CalebDeck...</p>
     </div>
   </div>
 );

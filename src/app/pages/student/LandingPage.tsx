@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import {
@@ -30,14 +30,20 @@ import {
   CURATED_FASHION_SHOWCASE_FALLBACK,
   type FashionShowcaseItem,
 } from '../../../config/brand';
-import { SignedInHome } from './SignedInHome';
+const SignedInHome = lazy(() =>
+  import('./SignedInHome').then((m) => ({ default: m.SignedInHome }))
+);
 
 export default function LandingPage() {
   const { user } = useAuth();
 
   // Signed-in i-CON users get the native app Home screen directly
   if (user?.icaSub) {
-    return <SignedInHome />;
+    return (
+      <Suspense fallback={null}>
+        <SignedInHome />
+      </Suspense>
+    );
   }
 
   return <PublicLandingPage />;
@@ -319,6 +325,7 @@ function PublicLandingPage() {
       </header>
 
       {/* ─────────────── SECTION 1: SPATIAL MULTI-PLANE HERO ─────────────── */}
+      <main id="main-content">
       <section ref={heroRef} className="relative overflow-hidden cd-architectural-grid pt-10 sm:pt-16 pb-16 sm:pb-24">
         {/* Restrained Brand Wash (Top-Right Violet + Warm Gold corner wash — never muddy) */}
         <div
@@ -332,13 +339,8 @@ function PublicLandingPage() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
           <div className="grid lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            {/* Left Copy Column */}
-            <motion.div
-              className="lg:col-span-6 xl:col-span-6 min-w-0 space-y-6 sm:space-y-7"
-              initial={prefersReducedMotion ? undefined : { opacity: 0, y: 20 }}
-              animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
-            >
+            {/* Left Copy Column — immediately visible at opacity: 1 for instant LCP */}
+            <div className="lg:col-span-6 xl:col-span-6 min-w-0 space-y-6 sm:space-y-7">
               <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold uppercase tracking-[0.22em] text-[#7C3AED] dark:text-[#FCD34D]">
                 <span className="inline-block w-8 h-[2px] bg-[#7C3AED] dark:bg-[#FCD34D]" />
                 <span>CalebDeck Evolution</span>
@@ -400,7 +402,7 @@ function PublicLandingPage() {
                   <ArrowUpRight className="w-4 h-4 text-[#7C3AED] dark:text-[#FCD34D]" />
                 </Link>
               </div>
-            </motion.div>
+            </div>
 
             {/* Right Dual-Phone Hardware Stage */}
             <div className="lg:col-span-6 xl:col-span-6 min-w-0 relative pt-2 pb-4 sm:py-6">
@@ -414,10 +416,7 @@ function PublicLandingPage() {
                 {/* Rear Phone: CalebDeck Business / Campus Brand Screen */}
                 <motion.div
                   style={{ y: backPhoneY }}
-                  initial={prefersReducedMotion ? undefined : { opacity: 0, x: 24, rotate: 6 }}
-                  animate={prefersReducedMotion ? undefined : { opacity: 1, x: 0, rotate: 6 }}
-                  transition={{ duration: 0.75, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-[172px] sm:w-[248px] translate-x-12 sm:translate-x-24 -translate-y-2 sm:-translate-y-4 z-10 hover:rotate-2 transition-transform duration-500"
+                  className="w-[172px] sm:w-[248px] translate-x-12 sm:translate-x-24 -translate-y-2 sm:-translate-y-4 rotate-6 z-10 hover:rotate-2 transition-transform duration-500"
                 >
                   <PhoneMockup
                     src="/showcase/business-app-screen.jpg"
@@ -430,10 +429,7 @@ function PublicLandingPage() {
                 {/* Front Phone: CalebDeck Fashion Store Screen */}
                 <motion.div
                   style={{ y: frontPhoneY }}
-                  initial={prefersReducedMotion ? undefined : { opacity: 0, x: -24, rotate: -4 }}
-                  animate={prefersReducedMotion ? undefined : { opacity: 1, x: 0, rotate: -4 }}
-                  transition={{ duration: 0.75, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute left-1 sm:left-8 top-6 sm:top-6 w-[182px] sm:w-[260px] z-20 hover:rotate-0 transition-transform duration-500"
+                  className="absolute left-1 sm:left-8 top-6 sm:top-6 w-[182px] sm:w-[260px] -rotate-4 z-20 hover:rotate-0 transition-transform duration-500"
                 >
                   <PhoneMockup
                     src="/showcase/fashion-app-screen.jpg"
@@ -715,7 +711,10 @@ function PublicLandingPage() {
                     src="/old-cafe-pic.jpeg"
                     alt="Campus cafeteria origins during CalebDeck Chapter I"
                     className="w-full h-full object-cover"
+                    width={480}
+                    height={640}
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
                 <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-black/10 translate-y-3">
@@ -723,7 +722,10 @@ function PublicLandingPage() {
                     src="/new-cafe pic.jpeg"
                     alt="Campus fulfillment roots during CalebDeck Chapter I"
                     className="w-full h-full object-cover"
+                    width={480}
+                    height={640}
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
               </div>
@@ -873,7 +875,10 @@ function PublicLandingPage() {
                   src={leadFashionItem.imageUrl}
                   alt={leadFashionItem.name}
                   className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
-                  loading="eager"
+                  width={640}
+                  height={800}
+                  loading="lazy"
+                  decoding="async"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0D0917]/90 via-[#0D0917]/20 to-transparent" />
 
@@ -920,7 +925,10 @@ function PublicLandingPage() {
                           src={item.imageUrl}
                           alt={item.name}
                           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                          width={480}
+                          height={600}
                           loading="lazy"
+                          decoding="async"
                         />
                         <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#110C1D]/80 text-white backdrop-blur-sm">
                           {item.category}
@@ -1099,7 +1107,10 @@ function PublicLandingPage() {
                           src={getOptimizedDeliveryUrl(bItem.imageUrl, 520)}
                           alt={bItem.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          width={520}
+                          height={520}
                           loading="lazy"
+                          decoding="async"
                         />
                         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-[#110C1D]/85 text-[#FCD34D] max-w-[85%] truncate">
                           {bItem.vendorBusinessName || 'Featured Brand'}
@@ -1321,6 +1332,7 @@ function PublicLandingPage() {
           </motion.div>
         </div>
       </section>
+      </main>
 
       {/* ─────────────────────── SECTION 7: ARCHITECTURAL FOOTER ─────────────────────── */}
       <Footer />

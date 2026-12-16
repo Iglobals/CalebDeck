@@ -58,8 +58,11 @@ export const PhoneMockup: React.FC<PhoneMockupProps> = ({
           <img
             src={src}
             alt={alt}
+            width={390}
+            height={844}
             loading={priority ? 'eager' : 'lazy'}
             decoding={priority ? 'sync' : 'async'}
+            fetchPriority={priority ? 'high' : 'low'}
             className="w-full h-auto block object-cover"
           />
         </div>
