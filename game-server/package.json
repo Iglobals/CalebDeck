@@ -1,0 +1,1 @@
+{"name":"caleb-life-room","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test"},"dependencies":{"firebase-admin":"^13.7.0","ws":"^8.23.3"}}

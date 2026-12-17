@@ -1,0 +1,95 @@
+import http from 'node:http'
+import {WebSocketServer} from 'ws'
+import {initializeApp} from 'firebase-admin/app'
+import {getAuth} from 'firebase-admin/auth'
+import {places,zone,encode,advance} from '../public/assets/caleb-life/world.js'
+const origin=process.env.DECK_ORIGIN
+if(!origin || new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin || !process.env.FIREBASE_PROJECT_ID)throw Error('Set HTTPS DECK_ORIGIN and FIREBASE_PROJECT_ID')
+initializeApp({projectId:process.env.FIREBASE_PROJECT_ID})
+const server=http.createServer((req,res)=>{
+ res.writeHead(req.url==='/healthz'?204:404)
+ res.end()
+})
+const rooms=new Set()
+const room=new WebSocketServer({noServer:true,maxPayload:8192})
+server.on('upgrade',(r,s,h)=>{
+ if(r.url!='/room'||room.clients.size>=1250||r.headers.origin!==origin)return s.destroy()
+ room.handleUpgrade(r,s,h,c=>room.emit('connection',c))
+})
+let id=0
+const send=(c,o)=>{if(c.readyState===1&&c.bufferedAmount<65536)c.send(JSON.stringify(o))}
+const sessions=new Map()
+room.on('connection',c=>{
+ c.live=true
+ c.on('pong',()=>c.live=true)
+ c.on('error',()=>c.terminate())
+ const deadline=setTimeout(()=>c.terminate(),10000)
+ c.once('close',()=>clearTimeout(deadline))
+ c.once('message',async (raw,binary)=>{
+   try{
+     if(binary)throw Error()
+     const claims=await getAuth().verifyIdToken(raw.toString(),true)
+     if(claims.calebLifePilot!==true || sessions.has(claims.uid))throw Error()
+     if(c.readyState!==1)return
+     clearTimeout(deadline)
+     sessions.set(claims.uid,c)
+     const expiry=setTimeout(()=>c.close(4001),Math.max(1,claims.exp*1000-Date.now()))
+     c.once('close',()=>{sessions.delete(claims.uid);clearTimeout(expiry)})
+     join(c)
+   }catch{c.close(4003)}
+ })
+})
+function join(c){
+ let instance=Array.from(rooms).find(group=>group.clients.size<25)
+ if(!instance){
+   instance={clients:new Set(),previous:Buffer.alloc(0)}
+   rooms.add(instance)
+ }
+ instance.clients.add(c)
+ c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)rooms.delete(instance)})
+ const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0],move:false,emote:''}
+
+ send(c,{id})
+ let start=0,count=0,last=0,jump=0
+ c.on('message',b=>{
+ if(b.length>512)return c.close(1009)
+ const now=Date.now()
+ if(now-start>1000){start=now;count=0}
+ if(++count>45)return c.close(1008)
+ let m;try{m=JSON.parse(b)}catch{return}
+ if(!m||typeof m!=='object')return
+ const {x,z,look,go,chat,emote}=m
+ if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1&&Math.abs(z)<=1)c.input={x,z,time:now,run:m.run===true}
+ if(Array.isArray(look)&&look.length===3&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look
+ if(Number.isInteger(go)&&places[go]&&now-jump>600){jump=now;p.x=places[go][1];p.z=places[go][2];c.input=null}
+ if(['Wave','Dance','Sit'].includes(emote)){p.emote=emote;c.until=now+3500}
+ if(typeof chat==='string'&&chat.trim()&&chat.length<=120&&now-last>=1200){
+ last=now
+ for(const peer of instance.clients)if(zone(peer.p.x,peer.p.z)===zone(p.x,p.z))send(peer,{from:p.id,chat:chat.trim(),area:zone(p.x,p.z)})
+ }
+ })
+}
+setInterval(()=>{for(const c of room.clients){if(!c.live)c.terminate();else{c.live=false;c.ping()}}},20000)
+setInterval(()=>{
+ const now=Date.now()
+ for(const instance of rooms){
+ const players=[]
+ for(const c of instance.clients){
+ let {p,input:i}=c;p.move=false
+ if(now>c.until)p.emote=''
+ if(i&&now-i.time<350&&(i.x||i.z)){
+ advance(p,i.x,i.z,i.run?.32:.19)
+ p.a=Math.atan2(-i.x,-i.z);p.move=true;p.emote=''
+ }
+ players.push(p)
+ }
+ const packet=Buffer.from(encode(players))
+ if(packet.equals(instance.previous) && now-instance.last<2000)continue
+ instance.previous=packet
+ instance.last=now
+ for(const c of instance.clients){
+   if(c.readyState===1 && c.bufferedAmount<65536)c.send(packet)
+ }
+ }
+},50)
+server.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0')

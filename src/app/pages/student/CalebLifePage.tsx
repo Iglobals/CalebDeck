@@ -20,6 +20,45 @@ import { useMartCart } from '../../../context/MartCartContext';
 import { requestNotificationPermissionAndSaveToken } from '../../../services/messaging';
 import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../../config/brand';
 
+import { auth } from '../../../services/firebase';
+
+const endpoint = import.meta.env.VITE_CALEB_LIFE_WS;
+function Pilot() {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [error, setError] = useState('');
+  React.useEffect(() => {
+    async function receive(e: MessageEvent) {
+      const target = frame.current?.contentWindow;
+      if (!target || e.origin !== location.origin || e.source !== target || e.data !== 'life-ready') return;
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token) throw new Error();
+        if (frame.current?.contentWindow === target)
+          target.postMessage({ pilot: true, endpoint, token }, location.origin);
+      } catch {
+        setPlaying(false);
+        setError('Sign in to CalebDeck again to continue.');
+      }
+    }
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, []);
+  return playing ? (
+    <div className="fixed inset-0 z-[9999] flex flex-col bg-slate-950">
+      <button className="text-white p-2" onClick={() => setPlaying(false)}>Exit to CalebDeck</button>
+      <iframe ref={frame} title="CalebLife campus" className="w-full flex-1 border-0" src="/assets/caleb-life/index.html" />
+    </div>
+  ) : (
+    <div className="mx-auto max-w-3xl p-5">
+      <h2 className="text-xl font-bold">CalebLife · Student pilot</h2>
+      <p className="my-3">Choose your look under Avatar, then walk to the Library. Nearby players can read area chat. Keep personal details private.</p>
+      <button className="rounded-xl bg-violet-700 p-3 text-white" onClick={() => setPlaying(true)}>Enter campus</button>
+      <p role="status">{error}</p>
+    </div>
+  );
+}
+
 export default function CalebLifePage() {
   const { user } = useAuth();
   const { items: cartItems } = useMartCart();
@@ -84,6 +123,7 @@ export default function CalebLifePage() {
         keywords="Caleb Life, CalebDeck game, Nigerian social gaming, Lagos Life inspired game, CalebDeck"
       />
 
+      {user && endpoint?.startsWith('wss://') && <Pilot key={user.uid} />}
       {/* Native App Top Header */}
       <header className="sticky top-0 z-40 bg-background/85 backdrop-blur-xl border-b border-border/50 px-5 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3.5">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
