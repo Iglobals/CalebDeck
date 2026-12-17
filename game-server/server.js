@@ -47,7 +47,7 @@ function join(c){
  }
  instance.clients.add(c)
  c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)rooms.delete(instance)})
- const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0],move:false,emote:''}
+ const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0,0],move:false,emote:''}
 
  send(c,{id})
  let start=0,count=0,last=0,jump=0
@@ -60,7 +60,7 @@ function join(c){
  if(!m||typeof m!=='object')return
  const {x,z,look,go,chat,emote}=m
  if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1&&Math.abs(z)<=1)c.input={x,z,time:now,run:m.run===true}
- if(Array.isArray(look)&&look.length===3&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look
+ if(Array.isArray(look)&&look.length===4&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look
  if(Number.isInteger(go)&&places[go]&&now-jump>600){jump=now;p.x=places[go][1];p.z=places[go][2];c.input=null}
  if(['Wave','Dance','Sit'].includes(emote)){p.emote=emote;c.until=now+3500}
  if(typeof chat==='string'&&chat.trim()&&chat.length<=120&&now-last>=1200){

@@ -17,7 +17,7 @@ test('walls, gate piers, tree trunks and buildings block movement',()=>{
 })
 import {encode,decode,advance} from '../public/assets/caleb-life/world.js'
 test('multiplayer frame preserves identity, clothes and gestures',()=>{
- const p={id:82711,x:-1.42,z:21.05,a:-2.558,look:[2,3,1],move:true,emote:'Dance'}
+ const p={id:82711,x:-1.42,z:21.05,a:-2.558,look:[2,3,1,3],move:true,emote:'Dance'}
  assert.deepEqual(decode(encode([p,p])),[p,p])
 })
 test('walking stops at gate pillars',()=>{

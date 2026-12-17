@@ -24,7 +24,7 @@ export function encode(players){
  v.setInt16(n+4,Math.round(p.x*100))
  v.setInt16(n+6,Math.round(p.z*100))
  v.setInt16(n+8,Math.round(p.a*1000))
- v.setUint8(n+10,p.look[0]+4*p.look[1]+16*p.look[2])
+ v.setUint8(n+10,p.look[0]+4*p.look[1]+16*p.look[2]+64*(p.look[3]||0))
  v.setUint8(n+11,2*gestures.indexOf(p.emote)+Number(p.move))
  })
  return v.buffer
@@ -33,7 +33,7 @@ export function decode(data){
  const v=new DataView(data),players=[]
  for(let n=0;n<data.byteLength;n+=12){
  const a=v.getUint8(n+10),b=v.getUint8(n+11)
- players.push({id:v.getUint32(n),x:v.getInt16(n+4)/100,z:v.getInt16(n+6)/100,a:v.getInt16(n+8)/1000,look:[a&3,(a>>2)&3,a>>4],move:!!(b&1),emote:gestures[b>>1]})
+ players.push({id:v.getUint32(n),x:v.getInt16(n+4)/100,z:v.getInt16(n+6)/100,a:v.getInt16(n+8)/1000,look:[a&3,(a>>2)&3,(a>>4)&3,a>>6],move:!!(b&1),emote:gestures[b>>1]})
  }
  return players
 }

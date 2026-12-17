@@ -1,3 +1,6 @@
+import {challenge} from './rush.js'
+import {model,pose,release} from './student.js'
+import {fitting,closeStudio,renderStudio} from './fitting.js'
 import {places,zone,free,advance,decode} from './world.js'
 const mobile=matchMedia("(pointer:coarse)").matches
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.05,180),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
@@ -108,48 +111,37 @@ for(let geometry of [cube,orb,post,roof]){
  m.castShadow=m.receiveShadow=true;scene.add(m)
 }
 scene.remove(world)
+// Local background characters are never included in online presence.
+const classmates=[[3,2,2,0],[2,1,1,0],[1,3,0,1]].map(outfit=>model(scene,outfit))
+function animateClassmates(t){
+ classmates.forEach((o,i)=>{
+  const a=t*.27+i*2.12
+  o.body.position.set(i===0?-3.4:i===1?3.5:-2.45,0,Math.sin(a)*10+(i===2?-8:0))
+  o.body.rotation.y=Math.cos(a)>0?pi:0
+  pose(o,t,.45*Math.sin(t*7+i)*Math.min(1,Math.abs(Math.cos(a))*4))
+ })
+}
 function student(look,guest){
 
- let body=group(),g=group(body),legs=[],arms=[]
- let skin=[0x934626,0x572918,0xbc6f40,0xe29863][look[0]],shirt=[0xffbb14,0x1962da,0xdc3850,0x20ae80][look[1]]
- const part=(...a)=>mesh(g,cube,...a),round=(...a)=>mesh(g,orb,...a)
- round(shirt,0,1,0,.79,.89,.54);part(shirt,0,.89,0,.56,.4,.38)
- round(skin,0,1.64,0,.83,.85,.78)
- for(let s of [-1,1]){
- let l=group(g,s*.151,.74,0),a=group(g,s*.345,1.22,0);legs.push(l);arms.push(a)
- mesh(l,cube,0x25314c,0,-.305,0,.25,.62,.28)
- mesh(l,cube,white,0,-.63,-.05,.27,.19,.43)
- mesh(l,cube,black,0,-.705,-.05,.28,.045,.44)
- mesh(a,orb,shirt,0,-.13,0,.29,.48,.4)
- mesh(a,post,skin,0,-.42,0,.19,.41,.21)
- mesh(a,orb,skin,0,-.61,0,.22,.24,.25)
- round(skin,s*.365,1.61,0,.15,.21,.14)
- round(black,s*.14,1.63,-.346,.072,.118,.058)
- part(blue,s*.19,1.12,0,.07,.45,.5)
- }
- part(white,0,1.49,-.355,.13,.027,.022)
- round(0x201825,0,1.91,.04,.92,.58,.87)
- if(look[2]!==1)for(let i=0;i<(mobile&&guest!==id?0:13);i++)round(0x201825,.318*Math.sin(i*2.4),1.93+.04*Math.sin(i),.3*Math.cos(i*2.4),.33,.33,.33)
- if(look[2]===2)round(black,0,2.22,0,.59,.51,.58)
- if(look[2]===3)round(black,0,1.52,.34,.8,1.2,.45)
- part(blue,0,1,.31,.5,.64,.26);part(0x2652a8,0,.91,.46,.43,.31,.09);part(gold,0,1,.515,.39,.04,.03)
- part(white,0,1.19,.451,.11,.086,.026)
+ const rig=model(scene,look,guest===id),{body}=rig
  if(guest!==id){
  const c=document.createElement('canvas');c.width=256;c.height=64
  const ctx=c.getContext('2d');ctx.fillStyle='#112249';ctx.beginPath();ctx.roundRect(0,0,256,64,32);ctx.fill()
  ctx.fillStyle='white';ctx.font='bold 32px Arial';ctx.textAlign='center';ctx.fillText('Guest '+guest,128,43)
- let tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));tag.scale.set(1.3,.325,1);tag.position.y=2.65;body.add(tag);body.userData.tag=tag
+ let tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));tag.scale.set(1.3,.325,1);tag.position.y=2.9;body.add(tag);body.userData.tag=tag
  }
- body.traverse(o=>o.castShadow=false);mesh(body,orb,0x715b56,0,.018,0,.96,.018,.6).castShadow=false;return {body,g,arms,legs,look:String(look)}
+ return rig
 }
 const players=new Map(),visited=new Set(),keys={},log=[],dialog=document.querySelector('dialog'),panel=document.querySelector('section')
-let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=JSON.parse(localStorage.look||'[0,0,0]'),timer,area=0
+let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=JSON.parse(localStorage.look||'[0,0,0,0]'),timer,area=0
+if(look.length===3)look.push(0)
+let intro=true
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
 function send(o){if(ws?.readyState===1)ws.send(JSON.stringify(o))}
 function removeStudent(body){
  const tag=body.userData.tag
  if(tag){tag.material.map.dispose();tag.material.dispose()}
- scene.remove(body)
+ release(body)
 }
 function connect(){
  if(window.parent!==window)window.parent.postMessage('life-ready',location.origin)
@@ -235,11 +227,9 @@ function chat(){
  input.onkeydown=e=>{if(e.key==='Enter')post()};button('Send',post);input.focus()
 }
 function avatar(){
- menu('Your avatar')
- let sets=[['Cocoa','Ebony','Chestnut','Honey'],['Gold','Blue','Red','Green'],['Curls','Crop','Bun','Long']]
- sets.forEach((set,i)=>{
- let b=button('',()=>{look[i]=(look[i]+1)%4;localStorage.look=JSON.stringify(look);send({look});update()})
- function update(){b.textContent=['Skin','Shirt','Hair'][i]+'   ·   '+set[look[i]]+'    ›'}update()
+ fitting(look,(next,headset)=>{
+ if(me)me.phones.visible=headset
+ look=next;localStorage.look=JSON.stringify(look);send({look});intro=true
  })
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}
@@ -250,7 +240,12 @@ $('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WAS
  let b=button(name,[travel,friends,chat,emotes,avatar][i],document.querySelector('nav'))
  b.innerHTML=icon(['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 4q6 3 0 7M19 15q4 1 3 6','M4 3h16q2 0 2 2v11q0 2-2 2H9l-6 4V5q0-2 1-2M8 9h9M8 13h6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 14q4 6 8 0M9 9v1M15 9v1','M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z'][i])+name
 })
-onkeydown=e=>{if(dialog.open)return;keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='m')travel();if(e.key.toLowerCase()==='f')day();if(e.key==='Enter'){e.preventDefault();chat()}}
+const rush=challenge({scene,menu,button,dialog,look:()=>look,players,send,
+ hideExtras:hidden=>classmates.forEach(o=>o.body.visible=!hidden),
+ reset:()=>{
+ if(me){removeStudent(me.body);const next=student(look,id);next.p=me.p;next.body.position.copy(me.body.position);players.set(id,next);me=next}
+ prev=0;lastFrame=''}})
+onkeydown=e=>{if(rush.key(e))return;if(!$('studio').hidden){if(e.key==='Escape')closeStudio();return}if(dialog.open)return;keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='m')travel();if(e.key.toLowerCase()==='f')day();if(e.key==='Enter'){e.preventDefault();chat()}}
 onkeyup=e=>delete keys[e.key.toLowerCase()]
 onblur=()=>{for(let k in keys)delete keys[k];jx=jz=0}
 let canvas=$('game'),stick=$('stick')
@@ -278,7 +273,7 @@ onresize();connect()
 let lastFrame='',prevTime=0
 function draw(ms){
  requestAnimationFrame(draw)
- if(!me)return
+ if(rush.draw(r,ms)||renderStudio(r,ms*.001)||!me)return
  const dt=Math.min(.06,(ms-prev)/1000);prev=ms
  if(!dialog.open)yaw+=dt*1.6*((keys.q||0)-(keys.e||0))
  const cmd=input(),moving=!!(cmd.x||cmd.z)
@@ -287,8 +282,10 @@ function draw(ms){
    if(!moving)stopTime=ms
    wasMoving=moving
  }
- let t=ms*.001
- for(let {body,g,arms,legs,p} of players.values()){
+ let t=ms*.001;animateClassmates(t)
+ if(moving)intro=false
+ for(const rig of players.values()){
+ const {body,p}=rig
  const v=body.position,local=p.id===id
  const error=Math.hypot(p.x-v.x,p.z-v.z)
  if(error>4)v.set(p.x,0,p.z)
@@ -299,27 +296,21 @@ function draw(ms){
  if(!local||!moving&&ms-stopTime>140||error>1.6){
    const blend=1-Math.exp(-dt*(local?9:16))
    v.x+=(p.x-v.x)*blend;v.z+=(p.z-v.z)*blend
-   if(!local||!moving)body.rotation.y=p.a
+   if(!local||!moving)body.rotation.y=local&&intro?pi-.23:p.a
  }
  if(!local){
    body.visible=v.distanceToSquared(me.body.position)<(mobile?256:1024)
    if(!body.visible)continue
  }
  let dance=p.emote==='Dance',sit=p.emote==='Sit',swing=(local?moving:p.move)?Math.sin(t*12)*.68:dance?Math.sin(t*9)*.45:0
- g.position.y=sit?-.54:Math.abs(swing)*.11+.012*Math.sin(t*3)
- g.rotation.z=dance?.25*Math.cos(t*9):0
- for(let i of [0,1]){
- legs[i].rotation.x=sit?1.55:swing*(i?1:-1)
- arms[i].rotation.x=-swing*(i?1:-1)
- arms[i].rotation.z=dance?(i?2:-2):i&&p.emote==='Wave'?2.6+Math.sin(t*12)*.45:(i?.1:-.1)
- }
+ pose(rig,t,swing,dance,sit,p.emote==='Wave')
  }
  let {x,z}=me.body.position,s=Math.sin(yaw),c=Math.cos(yaw),d=.3
- while(d<6.5&&freeCamera(x+s*d,z+c*d))d+=.1
+ while(d<(intro?4.9:6.5)&&freeCamera(x+s*d,z+c*d))d+=.1
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
- camera.lookAt(x-s*3,1.7-3*pitch+.76,z-c*3)
+ camera.lookAt(x-s*3,1.7-3*pitch+(intro?.25:.76),z-c*3)
  const frame=[innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
- if(!moving&&frame===lastFrame&&ms-prevTime<300&&![...players.values()].some(o=>o.p.move||o.p.emote))return
+ if(!moving&&frame===lastFrame&&ms-prevTime<(mobile?65:42)&&![...players.values()].some(o=>o.p.move||o.p.emote))return
  lastFrame=frame;prevTime=ms;r.render(scene,camera)
 }
 function freeCamera(x,z){return z> -25.7&&!(Math.abs(x)>14.6&&z<12.5&&z>-18.4)&&!(Math.abs(x)>5&&Math.abs(z-13)<.95)}
