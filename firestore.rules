@@ -144,6 +144,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if isAuthenticated() && request.auth.uid == userId;
       allow create: if isAuthenticated() && request.auth.uid == userId &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'STUDENT') &&
         (!('walletBalance' in request.resource.data) || request.resource.data.walletBalance == 0);
       allow update: if isAdmin() ||
         (isAuthenticated() && request.auth.uid == userId &&

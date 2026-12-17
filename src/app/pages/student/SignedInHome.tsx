@@ -1,3 +1,4 @@
+import { useCalebLife, liveDescription } from '../../../hooks/useCalebLife';
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../../../context/AuthContext';
@@ -66,6 +67,7 @@ const PROMO_SLIDES: PromoSlide[] = [
 ];
 
 export function SignedInHome() {
+  const { live } = useCalebLife();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings | null>(null);
@@ -451,7 +453,13 @@ export function SignedInHome() {
               !link.startsWith('/plate-builder')
             );
           });
-          const activeSlides = slides.length > 0 ? slides : PROMO_SLIDES;
+          const activeSlides = (slides.length > 0 ? slides : PROMO_SLIDES).map(slide =>
+            slide.id === 'slide-caleb-life' || slide.link === PRODUCTS_CONFIG.gaming.path
+              ? { ...slide, link: PRODUCTS_CONFIG.gaming.path, badge: live ? 'Live' : 'Coming Soon',
+                  tagline: live ? liveDescription : PRODUCTS_CONFIG.gaming.description,
+                  buttonText: live ? 'Play now' : 'See Preview' }
+              : slide
+          );
           const slideIndex = currentSlide % activeSlides.length;
           const activeSlide = activeSlides[slideIndex] || activeSlides[0];
           const bgGradient =
@@ -570,7 +578,7 @@ export function SignedInHome() {
             >
               <div className="relative w-full aspect-square rounded-2xl bg-gradient-to-br from-[#160E2B] via-[#2B1254] to-[#090612] border border-[#7C3AED]/40 mb-2.5 overflow-hidden shadow-sm squircle flex flex-col items-center justify-center p-3 group-hover:shadow-md transition-all">
                 <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-wider bg-[#FCD34D] text-[#110C1D]">
-                  Coming Soon
+                  {live ? 'Live' : 'Coming Soon'}
                 </span>
                 <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center mt-2 group-hover:scale-110 transition-transform duration-300">
                   <Gamepad2 className="w-6 h-6 text-[#FCD34D]" />
@@ -586,10 +594,10 @@ export function SignedInHome() {
                 {PRODUCTS_CONFIG.gaming.name}
               </h4>
               <p className="text-[10px] text-[#7C3AED] dark:text-[#FCD34D] font-bold mb-2 uppercase tracking-wider">
-                Coming Soon
+                {live ? 'Live' : 'Coming Soon'}
               </p>
               <div className="w-full h-8 rounded-xl bg-[#160E2B] dark:bg-white/10 text-[#FCD34D] border border-[#7C3AED]/35 hover:bg-[#231542] transition-all flex items-center justify-center shadow-sm font-black uppercase tracking-wider text-[10px]">
-                Preview
+                {live ? 'Play now' : 'Preview'}
               </div>
             </Link>
 

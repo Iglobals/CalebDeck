@@ -1,3 +1,4 @@
+import { useCalebLife } from '../../hooks/useCalebLife';
 import React, { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../../context/AuthContext";
@@ -119,6 +120,7 @@ const SpillParticle = ({ delay, x, size }: { delay: number, x: number, size: num
 );
 
 export function PaperBagHamburger() {
+  const { live } = useCalebLife();
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -127,7 +129,7 @@ export function PaperBagHamburger() {
   const navLinks = [
     { label: "CalebDeck Fashion", emoji: "👕", to: "/fashion", external: false },
     { label: "CalebDeck Business", emoji: "🏪", to: "/business", external: false },
-    { label: "Caleb Life · Soon", emoji: "🎮", to: "/caleb-life", external: false },
+    { label: live ? "Caleb Life · Live" : "Caleb Life · Soon", emoji: "🎮", to: "/caleb-life", external: false },
     user?.icaSub 
         ? { label: "i-CON Profile", emoji: "👤", to: "/profile", external: false }
         : { label: "Become an i-CON", emoji: "🌟", to: `/api/auth/login?return_to=${encodeURIComponent(typeof window !== 'undefined' ? window.location.origin : '')}`, external: true },

@@ -1,0 +1,35 @@
+# CalebLife staging and release plan
+
+## Launch control
+
+Use the Caleb Life card at /admin. The switch writes a single public boolean called live to settings/calebLife. Missing or invalid values mean development. Only admins can write settings. Deploy the Firestore rules with this change and provision privileged roles through trusted administration. Check existing admin memberships before launch.
+
+With the switch off, students see the teaser at /caleb-life. Approved testers can still play with a configured server. Launch game opens access to i-CON users (the Firebase custom token sign-in flow in this project). The room service must have permission to listen to this Firestore document in the same project as the site. A configured URL does not prove server health. Verify a tester can join before launching. If the listener reports a terminal error, restore Firestore access and restart the room process.
+
+To roll back, confirm Pause game. Verify that existing regular sessions disconnect, testers retain access, and the landing page, menus and student home show the preview again. If Firestore is unavailable, stop the room service at the host. Use separate projects for staging and production so their switches are independent.
+
+## Staging setup
+
+1. Use a separate CalebDeck staging deployment, Firebase project, authorized sign-in domain and test accounts. Use the existing CalebDeck onboarding flow. Confirm the identity and student eligibility policy with the university. Grant the boolean custom claim calebLifePilot only through trusted administration to approved test users, preserving other claims. Have users refresh sign-in after changes.
+2. Run npm ci in game-server. Use Node 24, a managed service identity with minimal Firebase permissions to verify current users and revocations, and Application Default Credentials. Configure FIREBASE_PROJECT_ID, DECK_ORIGIN (the exact HTTPS staging origin without a trailing slash) and PORT. Run npm start from game-server with ../public/assets/caleb-life/world.js included in the deployed file tree. Health checks use GET /healthz.
+3. Use a WebSocket-capable HTTPS service for the room process. Start with one always-on staging instance and set connection and origin rate limits at the ingress. Keep credentials out of Git, logs and browser builds. Restrict network access to the pilot. The room process accepts no guests. It checks Firebase tokens and pilot claims on connection. Tokens expire and are refreshed through the parent. Immediate mid-session bans still need a server disconnect mechanism.
+4. Set the staging frontend build variable VITE_CALEB_LIFE_WS to the trusted wss endpoint ending in /room. Protect this variable against unreviewed changes because it receives a Firebase ID token. Run npm ci and npm run build in the repository root. The game loads on demand. Check that the assets under /assets/caleb-life/ resolve directly, including index.html, with the correct MIME types. Open /caleb-life in the staging app.
+5. Check eligible sign-in, declined ineligible users, sign-out, token refresh, joining with a friend, room isolation, backgrounding, reconnects, two-device chat and withdrawal of access. Test both the iPhone 13 in-app browser and Safari, then lower-end Android phones on Wi-Fi and cellular. Test the switch in staging with a guest, student, pilot and admin. Confirm the game sign-in returns to /caleb-life. Confirm non-admin writes are denied and switching off blocks new non-pilot connections.
+
+## What is measured
+
+The local guest harness opened 1,000 synthetic sockets over roughly four seconds. Forty independent groups held 25 each. Clients sent synchronized direction changes with an input heartbeat every 150 ms. Two ten-second samples measured received application payload on loopback. The JSON version averaged 37,027 bytes/s/player and 19.6 updates/s. Binary averaged 5,360 bytes/s/player and 17.9 updates/s, with 95% of update gaps at or below 58.2 ms. Each full binary snapshot is 300 bytes. The simulation excludes TLS, web rendering, Firebase, login bursts, storage, chat, mobile network latency and sustained load. Updates per second are independent of graphics FPS. A thousand simultaneous players in one scene was not tested.
+
+## Required before broad release
+
+- Establish target devices, mobile data budgets, regional latency, peak concurrent sessions, expected login arrival rate and a hosting budget. Track frame time during motion, touch-to-first-frame, server tick time, queue pressure, reconnects, disconnects, authentication failures and payload bytes. Proposed minimums are 30 sustained FPS and 95th percentile input-to-first-motion below 100 ms on target phones. Verify in real devices and thermal soak tests.
+- Keep simulation state in memory. Reuse Firestore for durable private profiles, avatar preferences, consent and progress, with server-controlled writes for rewards and eligibility. Do not write positions per frame. Scope all data to institution and owner. Keep wallet access separate. No game progression is saved by this build.
+- Introduce a room directory and shared session leases such as managed Redis before adding replicas. Allocate friends to the same instance and use reconnect tickets, graceful draining and backoff with jitter. The current duplicate check is per process. Test 100, 500 and 1,000 real authenticated sessions at increasing arrival rates, then sustain expected peak for an hour, simulate a replica failure and verify recovery. Run on isolated staging with billing limits.
+- Add mute, block, report, moderator review, privacy disclosures, retention controls, audit trails and incident response before enabling open student chat. Review dependencies, Firebase permissions and data flows independently. Test backup recovery and rollback.
+- Improve campus fidelity from approved reference photos, test small interactive spots, interiors and activity timers with students, then add vehicles on a suitable road network. No vehicle system is included here.
+
+## 8 AM Rush and student wardrobe
+
+Deploy the matching client and room service together. The fourth appearance value (0–3) uses the two spare bits of the appearance byte. The live editor previews changes before saving, and Cancel preserves the current look. Three animated classmates are local scenery, excluded from presence counts. The sprint is solo. During a run other players continue to see your avatar at the starting location in their shared world. Scores and gold headphones are stored in the current browser, with no cash value, cloud sync, shared visibility or leaderboard.
+
+For acceptance testing, enter Avatar, rotate and zoom, test the available combinations, cancel once and then save. Join from a second browser to confirm the outfit. Start 8 AM Rush. Change lanes, jump over stripes, lose all hearts, retry, finish all three runs and reopen Avatar. Check the headphones after reload and toggle them off. Verify gameplay in portrait and landscape on physical phones.

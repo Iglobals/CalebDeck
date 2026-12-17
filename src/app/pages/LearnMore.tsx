@@ -1,3 +1,4 @@
+import { useCalebLife, liveDescription } from '../../hooks/useCalebLife';
 import { Link } from 'react-router';
 import { ArrowLeft, ArrowRight, Shirt, Store, Sparkles } from 'lucide-react';
 import { Logo } from '../components/design-system/Logo';
@@ -11,6 +12,7 @@ import {
 } from '../../config/brand';
 
 export default function LearnMore() {
+  const { live } = useCalebLife();
   const breadcrumbJsonLd = {
     '@type': 'BreadcrumbList',
     itemListElement: [
@@ -147,16 +149,16 @@ export default function LearnMore() {
             <div className="p-6 rounded-2xl border border-emerald-500/25 bg-[#09110E] text-white space-y-3">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-300">
                 <Sparkles className="w-3.5 h-3.5" />
-                Coming Soon
+                {live ? 'Live' : 'Coming Soon'}
               </div>
               <h3 className="text-xl font-black text-white" style={{ color: '#FFFFFF' }}>
                 {PRODUCTS_CONFIG.gaming.name}
               </h3>
               <p className="text-sm text-white/75 leading-relaxed">
-                {PRODUCTS_CONFIG.gaming.description}
+                {live ? liveDescription : PRODUCTS_CONFIG.gaming.description}
               </p>
               <p className="text-xs text-emerald-300/80 pt-1 font-medium">
-                Currently in active development — not yet publicly playable.
+                <Link to={PRODUCTS_CONFIG.gaming.path}>{live ? 'Play now →' : 'In development · See preview →'}</Link>
               </p>
             </div>
           </div>

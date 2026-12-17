@@ -1,3 +1,4 @@
+import { useCalebLife } from '../../hooks/useCalebLife';
 import { useNavigate, Link } from 'react-router';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
 import { Logo } from '../components/design-system/Logo';
@@ -6,12 +7,13 @@ import SEO from '../components/SEO';
 import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../config/brand';
 
 export default function Support() {
+  const { live } = useCalebLife();
   const navigate = useNavigate();
 
   const faqs = [
     {
       q: 'What products are currently active on CalebDeck?',
-      a: `${PRODUCTS_CONFIG.fashion.name} (our curated fashion store) and ${PRODUCTS_CONFIG.business.name} (our brand visibility and product showcase platform for student entrepreneurs) are both active. We are also developing ${PRODUCTS_CONFIG.gaming.name}, an upcoming interactive social gaming experience.`,
+      a: `${PRODUCTS_CONFIG.fashion.name} (our curated fashion store) and ${PRODUCTS_CONFIG.business.name} (our brand visibility and product showcase platform for student entrepreneurs) are both active. ${PRODUCTS_CONFIG.gaming.name} is ${live ? 'open for play' : 'in development'}.`,
     },
     {
       q: 'What happened to Food Delivery, CalebDeck Mart, and CalebNet?',
@@ -27,7 +29,7 @@ export default function Support() {
     },
     {
       q: `Is ${PRODUCTS_CONFIG.gaming.name} available to play yet?`,
-      a: `Not yet. ${PRODUCTS_CONFIG.gaming.name} is currently in development under the CalebDeck ecosystem. Official updates are shared through ${BRAND_CONFIG.socialXHandle}.`,
+      a: live ? 'Yes. Open Caleb Life and sign in with i-CON to enter campus.' : `Not yet. ${PRODUCTS_CONFIG.gaming.name} is currently in development under the CalebDeck ecosystem. Official updates are shared through ${BRAND_CONFIG.socialXHandle}.`,
     },
   ];
 
