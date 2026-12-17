@@ -1,3 +1,4 @@
+import { useCalebLife, liveDescription } from '../../../hooks/useCalebLife';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from 'motion/react';
@@ -50,6 +51,7 @@ export default function LandingPage() {
 }
 
 function PublicLandingPage() {
+  const { live } = useCalebLife();
   const { user } = useAuth();
   const { studentTheme, toggleStudentTheme } = useTheme();
   const navigate = useNavigate();
@@ -175,7 +177,7 @@ function PublicLandingPage() {
         availableLanguage: 'English',
       },
       description:
-        'CalebDeck is a product of iGLOBALS Technology Inc. bringing together CalebDeck Fashion, CalebDeck Business for student & independent brands, and the upcoming social gaming experience Caleb Life.',
+        'CalebDeck is a product of iGLOBALS Technology Inc. bringing together CalebDeck Fashion, CalebDeck Business for student & independent brands, and the social gaming experience Caleb Life.',
     },
     {
       '@type': 'WebSite',
@@ -183,7 +185,7 @@ function PublicLandingPage() {
       name: BRAND_CONFIG.name,
       url: BRAND_CONFIG.siteUrl,
       description:
-        'Discover CalebDeck — shop curated pieces on CalebDeck Fashion, showcase your brand on CalebDeck Business, and preview Caleb Life.',
+        'Discover CalebDeck — shop curated pieces on CalebDeck Fashion, showcase your brand on CalebDeck Business, and explore Caleb Life.',
       publisher: { '@id': `${BRAND_CONFIG.siteUrl}/#calebdeck-brand` },
     },
   ];
@@ -230,12 +232,12 @@ function PublicLandingPage() {
             </Link>
             <button
               type="button"
-              onClick={() => scrollToSection(PRODUCTS_CONFIG.gaming.sectionId)}
+              onClick={() => live ? navigate(PRODUCTS_CONFIG.gaming.path) : scrollToSection(PRODUCTS_CONFIG.gaming.sectionId)}
               className="hover:text-[#7C3AED] dark:hover:text-[#FCD34D] transition-colors inline-flex items-center gap-2"
             >
               <span>{PRODUCTS_CONFIG.gaming.name}</span>
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] px-1.5 py-0.5 rounded bg-[#FCD34D]/25 text-[#854D0E] dark:bg-[#FCD34D]/15 dark:text-[#FCD34D]">
-                Soon
+                {live ? 'Live' : 'Soon'}
               </span>
             </button>
             <button
@@ -378,7 +380,7 @@ function PublicLandingPage() {
                 <strong className="font-bold text-[#110C1D] dark:text-white">
                   {PRODUCTS_CONFIG.business.name}
                 </strong>
-                , and our upcoming social game{' '}
+                , and our social game{' '}
                 <strong className="font-bold text-[#110C1D] dark:text-white">
                   {PRODUCTS_CONFIG.gaming.name}
                 </strong>
@@ -542,7 +544,7 @@ function PublicLandingPage() {
               {/* Pillar 03 */}
               <button
                 type="button"
-                onClick={() => scrollToSection(PRODUCTS_CONFIG.gaming.sectionId)}
+                onClick={() => live ? navigate(PRODUCTS_CONFIG.gaming.path) : scrollToSection(PRODUCTS_CONFIG.gaming.sectionId)}
                 className="group pt-5 md:pt-0 md:pl-8 text-left flex flex-col justify-between gap-3"
               >
                 <div className="flex items-center justify-between w-full">
@@ -550,10 +552,10 @@ function PublicLandingPage() {
                     className="text-[11px] font-bold tracking-[0.2em] uppercase text-emerald-300"
                     style={{ fontFamily: '"Space Grotesk", Inter, sans-serif' }}
                   >
-                    03 / In Development
+                    {live ? '03 / Live' : '03 / In Development'}
                   </span>
                   <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white/10 text-white/80">
-                    Coming Soon
+                    {live ? 'Play now' : 'Coming Soon'}
                   </span>
                 </div>
                 <div>
@@ -564,7 +566,7 @@ function PublicLandingPage() {
                     {PRODUCTS_CONFIG.gaming.name}
                   </h2>
                   <p className="text-xs text-white/65 mt-1 leading-relaxed">
-                    An upcoming Nigerian social gaming world built to bring massive community energy.
+                    {live ? liveDescription : PRODUCTS_CONFIG.gaming.description}
                   </p>
                 </div>
               </button>
@@ -1014,8 +1016,8 @@ function PublicLandingPage() {
 
                 <p className="text-sm sm:text-lg text-white/82 leading-relaxed max-w-xl">
                   Great student products shouldn’t get buried in group chats. As shoppers visit{' '}
-                  <strong className="text-white">{PRODUCTS_CONFIG.fashion.name}</strong> today and players arrive for{' '}
-                  <strong className="text-white">{PRODUCTS_CONFIG.gaming.name}</strong> tomorrow,{' '}
+                  <strong className="text-white">{PRODUCTS_CONFIG.fashion.name}</strong> and players arrive for{' '}
+                  <strong className="text-white">{PRODUCTS_CONFIG.gaming.name}</strong>,{' '}
                   <strong className="text-[#FCD34D]">{PRODUCTS_CONFIG.business.name}</strong> places your catalog directly in front of high-attention traffic.
                 </p>
 
@@ -1181,11 +1183,11 @@ function PublicLandingPage() {
                   <div key={dup} className="flex items-center gap-8 pr-8">
                     <span className="text-[#FCD34D]">{PRODUCTS_CONFIG.gaming.name}</span>
                     <span>//</span>
-                    <span>COMING SOON · IN ACTIVE DEVELOPMENT</span>
+                    <span>{live ? 'LIVE · CALEB UNIVERSITY' : 'COMING SOON · IN ACTIVE DEVELOPMENT'}</span>
                     <span>//</span>
                     <span>SOCIAL GAMING EXPERIENCE</span>
                     <span>//</span>
-                    <span>NOT YET PLAYABLE</span>
+                    <span>{live ? 'PLAY NOW' : 'NOT YET PLAYABLE'}</span>
                     <span>//</span>
                     <span className="text-[#C4B5FD]">CALEBDECK ORIGINAL</span>
                     <span>//</span>
@@ -1200,7 +1202,7 @@ function PublicLandingPage() {
                   className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#FCD34D]"
                   style={{ fontFamily: '"Space Grotesk", Inter, sans-serif' }}
                 >
-                  03 / Upcoming Original World · Coming Soon
+                  03 / {live ? 'Campus is live' : 'Coming soon'}
                 </p>
 
                 <h2
@@ -1215,11 +1217,15 @@ function PublicLandingPage() {
                 </p>
 
                 <p className="text-sm sm:text-base text-white/68 leading-relaxed max-w-xl">
-                  {PRODUCTS_CONFIG.gaming.description}
+                  {live ? liveDescription : PRODUCTS_CONFIG.gaming.description}
                 </p>
               </div>
 
-              {/* Honest World Dossier (Zero invented gameplay claims) */}
+               {live ? (
+                <Link to={PRODUCTS_CONFIG.gaming.path} className="lg:col-span-5 self-center justify-self-start rounded-full bg-amber-300 text-slate-950 px-8 py-4 font-bold">
+                  Play Caleb Life →
+                </Link>
+              ) : (
               <div
                 className="lg:col-span-5 min-w-0 rounded-3xl bg-white/[0.04] backdrop-blur-md border border-white/12 p-5 sm:p-8 space-y-5 sm:space-y-6"
                 style={{ fontFamily: '"Space Grotesk", Inter, sans-serif' }}
@@ -1271,6 +1277,7 @@ function PublicLandingPage() {
                   </a>
                 </div>
               </div>
+              )}
             </div>
           </motion.div>
         </div>
@@ -1310,7 +1317,7 @@ function PublicLandingPage() {
                 We’re carrying everything we learned from serving our campus community into products designed for lasting impact — with{' '}
                 <strong className="text-white">{PRODUCTS_CONFIG.fashion.name}</strong> and{' '}
                 <strong className="text-white">{PRODUCTS_CONFIG.business.name}</strong> live right now, and{' '}
-                <strong className="text-[#FCD34D]">{PRODUCTS_CONFIG.gaming.name}</strong> on the horizon.
+                <strong className="text-[#FCD34D]">{PRODUCTS_CONFIG.gaming.name}</strong>{live ? ' open for play.' : ' on the horizon.'}
               </p>
 
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">

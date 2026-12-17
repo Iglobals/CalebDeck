@@ -1,9 +1,11 @@
+import { useCalebLife } from '../../hooks/useCalebLife';
 import { useLocation, Link } from 'react-router';
 import { ArrowUpRight } from 'lucide-react';
 import { Logo } from './design-system/Logo';
 import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../config/brand';
 
 export default function Footer() {
+  const { live } = useCalebLife();
   const location = useLocation();
   const current = location.pathname;
 
@@ -11,7 +13,7 @@ export default function Footer() {
     { to: '/', label: 'Home' },
     { to: PRODUCTS_CONFIG.fashion.path, label: PRODUCTS_CONFIG.fashion.name },
     { to: PRODUCTS_CONFIG.business.path, label: PRODUCTS_CONFIG.business.name },
-    { to: PRODUCTS_CONFIG.gaming.anchor, label: `${PRODUCTS_CONFIG.gaming.name} (Coming Soon)` },
+    { to: live ? PRODUCTS_CONFIG.gaming.path : PRODUCTS_CONFIG.gaming.anchor, label: `${PRODUCTS_CONFIG.gaming.name} (${live ? 'Live' : 'Coming Soon'})` },
   ];
 
   const companyLinks = [
@@ -30,7 +32,7 @@ export default function Footer() {
             <p className="text-sm text-white/65 leading-relaxed max-w-sm">
               An evolving digital consumer brand uniting curated apparel on{' '}
               <span className="text-white font-medium">{PRODUCTS_CONFIG.fashion.name}</span>, founder visibility on{' '}
-              <span className="text-white font-medium">{PRODUCTS_CONFIG.business.name}</span>, and upcoming social play with{' '}
+              <span className="text-white font-medium">{PRODUCTS_CONFIG.business.name}</span>, and social play with{' '}
               <span className="text-[#FCD34D] font-medium">{PRODUCTS_CONFIG.gaming.name}</span>.
             </p>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C4B5FD]">

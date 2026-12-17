@@ -1,3 +1,4 @@
+import { useCalebLife } from '../../../hooks/useCalebLife';
 import React, { useState } from "react";
 import { Link } from "react-router";
 import { Shirt, Store, ShoppingBag, Headset, Sparkles, LogIn, User, Wallet } from "lucide-react";
@@ -107,6 +108,7 @@ const SpillParticle = ({ delay, x, size }: { delay: number, x: number, size: num
 );
 
 export function PaperBagHamburger() {
+  const { live } = useCalebLife();
   const [isOpen, setIsOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [showSpill, setShowSpill] = useState(false);
@@ -116,7 +118,7 @@ export function PaperBagHamburger() {
   const navLinks: Array<{ label: string; icon: React.ReactElement; to: string; isExternal?: boolean; highlight?: boolean }> = [
     { label: "CalebDeck Fashion", icon: <Shirt className="w-5 h-5 text-[#F97316]" />, to: "/fashion" },
     { label: "CalebDeck Business", icon: <Store className="w-5 h-5 text-[#7C3AED]" />, to: "/business" },
-    { label: "Caleb Life · Soon", icon: <Sparkles className="w-5 h-5 text-emerald-500" />, to: "/caleb-life" },
+    { label: live ? "Caleb Life · Live" : "Caleb Life · Soon", icon: <Sparkles className="w-5 h-5 text-emerald-500" />, to: "/caleb-life" },
     ...(user?.icaSub
       ? [
           { label: "i-CON Profile", icon: <User className="w-5 h-5 text-[#7C3AED]" />, to: "/profile" },

@@ -1,3 +1,4 @@
+import { useCalebLife, endpoint, configured } from '../../../hooks/useCalebLife';
 import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
@@ -22,8 +23,7 @@ import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../../config/brand';
 
 import { auth } from '../../../services/firebase';
 
-const endpoint = import.meta.env.VITE_CALEB_LIFE_WS;
-function Pilot() {
+function Campus({ live }: { live: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +51,7 @@ function Pilot() {
     </div>
   ) : (
     <div className="mx-auto max-w-3xl p-5">
-      <h2 className="text-xl font-bold">CalebLife · Student pilot</h2>
+      <h2 className="text-xl font-bold">{live ? 'Caleb Life' : 'Caleb Life · Student pilot'}</h2>
       <p className="my-3">Choose your look under Avatar, then walk to the Library. Nearby players can read area chat. Keep personal details private.</p>
       <button className="rounded-xl bg-violet-700 p-3 text-white" onClick={() => setPlaying(true)}>Enter campus</button>
       <p role="status">{error}</p>
@@ -60,6 +60,7 @@ function Pilot() {
 }
 
 export default function CalebLifePage() {
+  const { live } = useCalebLife();
   const { user } = useAuth();
   const { items: cartItems } = useMartCart();
   const navigate = useNavigate();
@@ -70,6 +71,19 @@ export default function CalebLifePage() {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('calebdeck_caleb_life_alert') === 'true';
   });
+
+  const [pilotUid, setPilotUid] = useState('');
+  React.useEffect(() => {
+    let active = true;
+    setPilotUid('');
+    const current = auth.currentUser;
+    if (current && current.uid === user?.uid && configured) {
+      current.getIdTokenResult().then(({ claims }) => {
+        if (active && claims.calebLifePilot === true) setPilotUid(current.uid);
+      }).catch(() => { /* Keep the public preview if verification fails. */ });
+    }
+    return () => { active = false; };
+  }, [user?.uid]);
 
   const totalBagItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -114,6 +128,25 @@ export default function CalebLifePage() {
     }
   };
 
+  if (live) return (
+    <main className="min-h-screen bg-gradient-to-br from-[#221441] to-[#080611] text-white px-6 py-12">
+      <SEO title="Play Caleb Life | CalebDeck" description="Meet friends at Caleb University in 3D." canonical="https://calebdeck.com/caleb-life" />
+      <div className="max-w-3xl mx-auto">
+        <Link to="/" className="inline-flex items-center gap-2"><ArrowLeft size={18} /> CalebDeck</Link>
+        <p className="pt-20 text-emerald-300 uppercase tracking-widest font-bold">Campus is live</p>
+        <h1 className="mt-4 mb-8 text-5xl sm:text-7xl font-black">Caleb Life</h1>
+        <div className="rounded-3xl bg-white/10 border border-white/15 p-4">
+          {user && (user.icaSub || pilotUid === user.uid)
+            ? <Campus key={user.uid} live />
+            : <a className="inline-block bg-amber-300 text-slate-950 rounded-xl p-4 font-bold"
+                href={'/api/auth/login?return_to=' + encodeURIComponent(window.location.origin + '/caleb-life')}>
+                Sign in with i-CON to play
+              </a>}
+        </div>
+      </div>
+    </main>
+  );
+
   return (
     <div className="min-h-screen bg-background text-foreground pb-32 transition-colors duration-300">
       <SEO
@@ -123,7 +156,7 @@ export default function CalebLifePage() {
         keywords="Caleb Life, CalebDeck game, Nigerian social gaming, Lagos Life inspired game, CalebDeck"
       />
 
-      {user && endpoint?.startsWith('wss://') && <Pilot key={user.uid} />}
+      {user && pilotUid === user.uid && <Campus key={user.uid} live={false} />}
       {/* Native App Top Header */}
       <header className="sticky top-0 z-40 bg-background/85 backdrop-blur-xl border-b border-border/50 px-5 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3.5">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">

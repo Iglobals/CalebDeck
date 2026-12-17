@@ -252,15 +252,18 @@ async function handleCallback(req: VercelRequest, res: VercelResponse) {
 
     res.setHeader('Set-Cookie', cookiesToSet);
 
-    if (returnTo && returnTo.startsWith('http://localhost')) {
+    let requested: URL | undefined;
+    try { requested = new URL(returnTo); } catch { /* Default to home. */ }
+    const destination = requested?.pathname === '/caleb-life' ? '/caleb-life' : '/';
+    if (requested?.protocol === 'http:' && requested.hostname === 'localhost') {
         // Redirect back to local dev with the token as a query param
         // (cookie won't survive cross-origin, so pass it explicitly)
-        const localUrl = new URL('/', returnTo);
+        const localUrl = new URL(destination, requested.origin);
         localUrl.searchParams.set('ica_token', customToken);
         return res.redirect(302, localUrl.toString());
     }
 
-    res.redirect(302, '/');
+    res.redirect(302, destination);
 }
 
 // ─── LOGOUT Handler ─────────────────────────────────────────────────

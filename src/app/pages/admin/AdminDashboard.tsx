@@ -1,3 +1,4 @@
+import { CalebLifeControl } from './CalebLifeControl';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { collection, onSnapshot, query } from 'firebase/firestore';
@@ -7,7 +8,6 @@ import {
   ArrowUpRight,
   Archive,
   CalendarClock,
-  Gamepad2,
   Gift,
   Package,
   Settings,
@@ -418,53 +418,7 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Pillar 03: Caleb Life (Pre-Release Visibility — Never Presented as Live) */}
-        <div
-          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
-            isDark ? 'bg-[#120E1D] border-white/10' : 'bg-gray-50/90 border-gray-200/90'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Gamepad2 className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
-                  03 · Upcoming Product
-                </p>
-                <h2
-                  className="text-base font-black"
-                  style={isDark ? { color: '#FFFFFF' } : undefined}
-                >
-                  {PRODUCTS_CONFIG.gaming.name}
-                </h2>
-              </div>
-            </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/10 border border-current/15 text-gray-600 dark:text-white/75">
-              In Development
-            </span>
-          </div>
-
-          <p className={`text-xs leading-relaxed ${isDark ? 'text-white/60' : 'text-gray-600'}`}>
-            Pre-release social gaming world currently in active development. Public preview tab is live at{' '}
-            <code className="font-mono text-[11px]">/caleb-life</code> and clearly marked non-playable.
-          </p>
-
-          <div className="flex items-center justify-between text-xs font-bold pt-1">
-            <Link
-              to="/caleb-life"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline text-emerald-600 dark:text-emerald-400"
-            >
-              View Public Teaser <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-            <span className={`text-[11px] font-medium ${isDark ? 'text-white/40' : 'text-gray-400'}`}>
-              Not Yet Launched
-            </span>
-          </div>
-        </div>
+        <CalebLifeControl />
       </div>
 
       {/* 2. Key Operational Metrics (Real Live Data Only) */}

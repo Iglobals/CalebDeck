@@ -153,7 +153,7 @@ window.addEventListener('message',event=>{
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
- ws.onclose=e=>{if(e.code===4003){$('online').textContent='Access denied';toast('Check your pilot access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
+ ws.onclose=e=>{if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
  if(m.id){id=m.id;send({look});return}

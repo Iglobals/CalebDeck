@@ -1,3 +1,5 @@
+import {getFirestore} from 'firebase-admin/firestore'
+import {launchGate} from './access.js'
 import http from 'node:http'
 import {WebSocketServer} from 'ws'
 import {initializeApp} from 'firebase-admin/app'
@@ -19,6 +21,14 @@ server.on('upgrade',(r,s,h)=>{
 let id=0
 const send=(c,o)=>{if(c.readyState===1&&c.bufferedAmount<65536)c.send(JSON.stringify(o))}
 const sessions=new Map()
+const gate=launchGate(sessions)
+getFirestore().doc('settings/calebLife').onSnapshot(
+  snapshot=>gate.update(snapshot.data()?.live),
+  ()=>{
+    gate.update(false)
+    console.error('Launch status unavailable. Restart after restoring Firestore access.')
+  }
+)
 room.on('connection',c=>{
  c.live=true
  c.on('pong',()=>c.live=true)
@@ -29,9 +39,10 @@ room.on('connection',c=>{
    try{
      if(binary)throw Error()
      const claims=await getAuth().verifyIdToken(raw.toString(),true)
-     if(claims.calebLifePilot!==true || sessions.has(claims.uid))throw Error()
+     if(!gate.allows(claims) || sessions.has(claims.uid))throw Error()
      if(c.readyState!==1)return
      clearTimeout(deadline)
+     c.pilot=claims.calebLifePilot===true
      sessions.set(claims.uid,c)
      const expiry=setTimeout(()=>c.close(4001),Math.max(1,claims.exp*1000-Date.now()))
      c.once('close',()=>{sessions.delete(claims.uid);clearTimeout(expiry)})
