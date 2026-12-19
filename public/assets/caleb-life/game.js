@@ -158,7 +158,8 @@ window.addEventListener('message',event=>{
  ws.onclose=e=>{if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
- if(m.id){socialUI.reset(m.nearbyChat===true);id=m.id;send({look});return}
+ if(m.id){socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
  if($('online').textContent!==m.players.length+' online')$('online').textContent=m.players.length+' online'
