@@ -166,3 +166,6 @@ dialog:has(.social) h2{margin-bottom:18px}
 #views button{font-size:12px;padding:9px 3px}
 .bubble button{background:#14264a;color:#fff;margin-top:8px}
 .contactActions button.unread{padding-right:23px}
+#studio #motion{min-width:62px;font-size:13px;background:#152950;color:white}
+#studio #motion[aria-pressed=true]{background:#ffcf4d;color:#142242}
+@media(max-height:590px) and (max-width:560px){#rotate{flex-wrap:wrap;width:130px;justify-content:center}#rotate button:nth-child(2){min-width:58px}}
