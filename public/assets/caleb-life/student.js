@@ -1,14 +1,23 @@
 // Bake details sharing a pivot into one indexed mesh per joint.
 const T=THREE
-const sphere=new T.SphereGeometry(1,12,9), curl=new T.SphereGeometry(1,8,5)
+const sphere=new T.SphereGeometry(1,10,7), curl=new T.SphereGeometry(1,7,4)
 const ring=new T.TorusGeometry(1,.095,6,20), patch=new T.TorusGeometry(1,.22,5,15,4.85)
 const smile=new T.TorusGeometry(1,.145,6,16,2.1)
+// Profiles are drawn ankle-to-hip or hem-to-collar and revolved around Y.
+const profile=points=>new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),12)
+const jacket=profile([[0,0],[.88,0],[.95,.09],[.91,.43],[1,.76],[.97,.87],[.74,.96],[.43,1],[0,1]])
+const sleeveShape=profile([[0,0],[.78,0],[.87,.08],[.96,.48],[1,.79],[.93,.9],[.62,.98],[0,1]])
+const pants=profile([[0,0],[.79,0],[.86,.12],[.98,.63],[1,.84],[.89,.95],[0,1]])
+const band=profile([[0,0],[.97,0],[1,.2],[1,.8],[.97,1],[0,1]])
+const skull=new T.SphereGeometry(1,24,18)
+const bead=new T.SphereGeometry(1,6,4)
+const headband=new T.TorusGeometry(1,.093,6,20,Math.PI)
 const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.76})
 const shadow=new T.MeshBasicMaterial({color:0x302343,transparent:true,opacity:.23,depthWrite:false})
 const disk=new T.CircleGeometry(1,20)
 const vector=new T.Vector3(),matrix=new T.Matrix4(),normals=new T.Matrix3(),obj=new T.Object3D()
 export const tones=[0xaf5e36,0x68331f,0x8c4224,0xe2965f]
-export const kits=[0xf4a20a,0x2956cb,0xd72851,0x068267]
+export const kits=[0xf1a31b,0x4158df,0xbd2452,0x137964]
 function joint(parent,x=0,y=0,z=0){
  const node=new T.Group()
  node.position.set(x,y,z)
@@ -42,11 +51,12 @@ function batch(parent){
 export function model(parent,look,champion=false){
  const [tone,fit,style,extra=0]=look
  const skin=tones[tone],coat=kits[fit],navy=0x19203c,hair=0x211724,cream=0xfff7ea,ink=0x130f1a,gold=0xffba33
- const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],head=joint(g,0,1.79,0)
+ const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.126,0)
+ head.scale.set(.815,.89,.815)
  const footShadow=new T.Mesh(disk,shadow);footShadow.rotation.x=-Math.PI/2
  footShadow.position.y=.014;footShadow.scale.set(.53,.33,1);body.add(footShadow)
  const face=batch(head),torso=batch(g)
- face(skin,0,0,0,.367,.405,.355)
+ face(skin,0,0,0,.367,.384,.355,0,skull)
  face(skin,0,-.062,-.35,.055,.043,.042)
  face(0x521e27,0,-.102,-.333,.103,.067,.074,-2.62,smile)
  const eyes=joint(head,0,.005,-.327),eye=batch(eyes)
@@ -54,33 +64,53 @@ export function model(parent,look,champion=false){
   face(skin,s*.355,-.02,.005,.073,.099,.063)
   face(0x81392a,s*.38,-.022,-.045,.031,.054,.017)
   if(style>1)face(gold,s*.384,-.106,-.02,.031,.032,.031)
-  eye(cream,s*.139,0,0,.071,.085,.035)
-  eye(ink,s*.135,0,-.022,.052,.072,.028)
-  eye(0xffffff,s*.135-.014,.029,-.048,.016,.02,.009)
-  face(hair,s*.14,.117,-.314,.081,.018,.022,-s*.135)
+  eye(cream,s*.139,0,0,.069,.066,.035)
+  eye(ink,s*.135,0,-.022,.048,.059,.028)
+  eye(0xffffff,s*.135-.014,.029,-.048,.014,.016,.009)
+  face(hair,s*.14,.118,-.313,.085,.016,.021,s*.04)
+  eye(hair,s*.143,.045,-.017,.068,.011,.016,s*.03)
+  face(0x8c4030,s*.046,-.085,-.37,.012,.007,.009,0,bead)
   if(extra&1)face(navy,s*.145,.001,-.37,.119,.109,.116,0,ring)
  }
  if(extra&1)face(navy,0,.015,-.37,.04,.012,.012)
  eye.finish()
- face(hair,0,.17,.045,.389,.306,.369)
+ const cap=!!(extra&2)
+ face(hair,0,.19,.047,.383,.286,.36,0,skull)
+ for(const s of [-1,1])face(hair,.31*s,.148,.053,.066,.149,.207)
  if(style===0||style===2){
-  for(let i=0;i<30;i++){
-   const angle=i*2.4,u=i/30,r=.34*Math.sqrt(1-u*u)
-   face(i%3?hair:0x30202b,Math.cos(angle)*r,.236+u*.245,Math.sin(angle)*r+.032,.123,.12,.12,0,curl)
+  for(let i=0;i<42;i++){
+   const a=i*2.4,u=i/42,r=.32*Math.sqrt(1-u*u)
+   if(!cap||u<.33)face([hair,0x36202b,0x2a1b27][i%3],Math.cos(a)*r,.257+u*.24,Math.sin(a)*r+.014,.119,.108,.113,0,curl)
   }
-  if(style===2)for(const s of [-1,1])face(hair,s*.337,.438,.06,.221,.23,.235)
+  if(style===2)for(const s of [-1,1]){
+   const y=cap?.26:.45,z=cap?.27:.088
+   face(hair,s*.355,y,z,.224,.23,.23)
+   for(let i=0;i<22;i++){
+    const u=i/11-1,a=i*2.4,r=.193*Math.sqrt(1-u*u)
+    face(i%3?hair:0x39262e,s*.36+r*Math.cos(a),y+u*.2,z+r*Math.sin(a),.088,.093,.088,0,curl)
+   }
+  }
  }
  if(style===3){
-  for(let i=0;i<16;i++){
-   const a=i*.27-.46
-   for(let k=0;k<7;k++)face(k===5&&i%3===0?gold:hair,.38*Math.cos(a),.265-k*.117,.36*Math.sin(a)+.04+k*.026,.056,.103,.059,0,curl)
+  for(let i=0;i<14;i++){
+   const a=i*.275-.22
+   for(let k=0;k<8;k++){
+    const r=.32+.067*Math.min(1,k*.6)
+    face(k===6&&i%3===0?gold:i%3?hair:0x422636,r*Math.cos(a),.355-k*.118,r*Math.sin(a)+.04+k*k*.005,.05,.099,.052,.09,curl,0,-.22)
+   }
   }
  }
- if(style===1)face(hair,0,.215,.015,.393,.219,.374)
+ if(style===1){
+  face(hair,0,.265,.015,.371,.207,.349)
+  for(let i=0;i<26;i++){
+   const a=i*2.4,u=i/26,r=.312*Math.sqrt(1-u*u)
+   face(i%2?0x34202a:hair,r*Math.cos(a),.268+u*.182,r*Math.sin(a),.08,.069,.086,0,curl)
+  }
+ }
  if(extra&2){
-  face(coat,0,.342,0,.454,.267,.448)
-  face(navy,0,.24,-.31,.415,.041,.335)
-  face(cream,0,.386,-.434,.061,.062,.06,3.85,patch)
+  face(coat,0,.364,0,.466,.267,.468)
+  face(navy,0,.256,-.31,.415,.041,.335)
+  face(cream,0,.406,-.454,.061,.062,.06,3.85,patch)
  }
  const phones=joint(head)
  if(champion){
@@ -90,67 +120,105 @@ export function model(parent,look,champion=false){
    gear(gold,s*.461,-.002,.004,.067,.136,.134)
    gear(cream,s*.515,-.002,.004,.018,.064,.064)
   }
-  gear(gold,0,.06,.012,.45,.548,.39,0,new T.TorusGeometry(1,.093,6,20,Math.PI))
+  gear(gold,0,.06,.012,.45,.548,.39,0,headband)
   gear.finish()
   phones.visible=localStorage.rushHeadset==='on'
  }
  face.finish()
- torso(skin,0,1.399,0,.135,.174,.131)
- torso(coat,0,1.077,0,.32,.393,.213)
- torso(coat,0,.91,0,.306,.215,.204)
- torso(navy,0,.805,0,.303,.104,.205)
- torso(cream,0,.842,0,.312,.073,.208)
- torso(navy,0,1.387,0,.205,.069,.174)
- torso(cream,0,1.409,0,.168,.047,.153)
- if(fit===1)torso(coat,0,1.359,.135,.318,.14,.207)
- if(fit===3){
-  torso(cream,0,1.238,-.176,.09,.184,.04)
-  torso(navy,0,1.21,-.212,.038,.14,.022)
- }else{
-  torso(cream,.125,1.197,-.184,.064,.073,.076,3.85,patch)
-  for(let i=0;i<4;i++)torso(cream,0,1.25-i*.1,-.213,.015,.015,.012)
+ const trim=fit===0?navy:cream, denim=fit===1?0x34334a:fit===2?0x385282:navy
+ torso(skin,0,1.768,0,.117,.189,.121)
+ torso(denim,0,1.013,0,.255,.117,.175)
+ torso(coat,0,1.01,0,.288,.689,.192,0,jacket)
+ torso(trim,0,1.015,0,.269,.073,.181,0,band)
+ torso(coat,0,1.04,0,.271,.017,.182,0,band)
+ torso(trim,0,1.674,0,.163,.046,.138,0,band)
+ if(fit===1) {
+  torso(coat,0,1.637,.115,.298,.142,.207)
+  torso(0x2d3daa,0,1.176,-.14,.192,.118,.059)
+  for(const s of [-1,1])torso(cream,s*.067,1.544,-.184,.009,.14,.012,s*.08)
+ } else if(fit===3) {
+  torso(cream,0,1.568,-.169,.099,.157,.034)
+  torso(navy,0,1.491,-.205,.036,.185,.018)
+  torso(navy,0,1.656,-.197,.047,.045,.022)
+  for(const s of [-1,1])torso(cream,s*.08,1.651,-.184,.043,.079,.017,s*.69)
+ } else {
+  torso(cream,.119,1.494,-.178,.057,.061,.065,3.85,patch)
+  torso(trim,0,1.36,-.186,.014,.318,.012)
+  for(let i=0;i<5;i++)torso(cream,0,1.591-i*.11,-.201,.013,.013,.008,0,bead)
+  for(const s of [-1,1])torso(trim,s*.165,1.203,-.146,.017,.077,.013,s*.6)
  }
- torso(navy,0,1.095,.245,.29,.354,.151)
- torso(0x39477c,0,1.012,.343,.243,.167,.092)
- torso(gold,0,1.06,.43,.174,.014,.009)
- torso(cream,0,1.25,.381,.057,.048,.012)
+ // Canvas rucksack with a flap, a brass clasp and a stitched front pocket.
+ torso(navy,0,1.104,.211,.255,.521,.131,0,jacket)
+ torso(0x405179,0,1.14,.335,.201,.194,.053,0,band)
+ torso(gold,0,1.3,.383,.144,.011,.01)
+ torso(0x394a73,0,1.414,.316,.223,.13,.053)
+ torso(0xb76937,0,1.397,.374,.039,.081,.012)
+ torso(gold,0,1.375,.39,.022,.023,.008)
  for(const s of [-1,1]){
-  torso(navy,s*.236,1.249,-.076,.045,.183,.105,s*.17)
-  const leg=joint(g,s*.144,.8,0),knee=joint(leg,0,-.346,0),arm=joint(g,s*.331,1.314,0)
-  legs.push(leg);knees.push(knee);arms.push(arm)
-  const thigh=batch(leg),shin=batch(knee),sleeve=batch(arm)
-  thigh(navy,0,-.157,0,.143,.261,.155);thigh.finish()
-  shin(navy,0,-.119,0,.12,.235,.133)
-  shin(coat,0,-.279,.005,.114,.04,.128)
-  shin(cream,0,-.34,-.042,.139,.108,.219)
-  shin(0x242037,0,-.422,-.047,.146,.036,.222)
-  shin(coat,s*.109,-.34,-.05,.033,.022,.104)
+  torso(navy,s*.225,1.509,-.096,.041,.201,.072,s*.115)
+  const leg=joint(g,s*.131,1.014,0),knee=joint(leg,0,-.443,0),arm=joint(g,s*.309,1.61,0)
+  const elbow=joint(arm,0,-.356,0)
+  legs.push(leg);knees.push(knee);arms.push(arm);elbows.push(elbow)
+  const thigh=batch(leg),shin=batch(knee),sleeve=batch(arm),cuff=batch(elbow)
+  thigh(denim,0,-.508,0,.131,.579,.146,0,pants)
+  thigh.finish()
+  shin(denim,0,-.425,0,.111,.51,.124,0,pants)
+  shin(cream,0,-.463,0,.09,.087,.097,0,band)
+  shin(coat,0,-.398,0,.092,.034,.1,0,band)
+  shin(cream,0,-.486,-.049,.122,.093,.2)
+  shin(0x242037,0,-.567,-.053,.123,.039,.2,0,band)
+  shin(cream,0,-.545,-.053,.124,.026,.203,0,band)
+  shin(coat,s*.105,-.484,-.049,.024,.019,.087,0,curl,0,.36)
+  for(let k=0;k<3;k++)shin(navy,0,-.403-k*.012,-.094-k*.029,.052,.008,.012,0,bead)
   shin.finish()
-  sleeve(fit===0?cream:coat,0,-.168,0,.121,.277,.146)
-  sleeve(fit===0?cream:coat,0,-.424,-.04,.107,.212,.117)
-  sleeve(navy,0,-.541,-.071,.111,.055,.112)
-  sleeve(coat,0,-.506,-.065,.109,.029,.112)
-  sleeve(skin,0,-.648,-.086,.098,.123,.102)
-  sleeve(skin,-s*.048,-.637,-.162,.042,.062,.052)
+  const fabricColor=fit===0?cream:coat
+  sleeve(fabricColor,0,-.413,0,.113,.493,.127,0,sleeveShape)
+  if(fit===0||fit===2)for(let k=0;k<2;k++)sleeve(fit===0?navy:cream,0,-.192-k*.05,0,.113,.03,.127,0,band)
   sleeve.finish()
+  cuff(fabricColor,0,-.301,0,.092,.36,.1,0,sleeveShape)
+  cuff(trim,0,-.338,0,.084,.061,.091,0,band)
+  cuff(coat,0,-.315,0,.086,.019,.093,0,band)
+  cuff(skin,0,-.399,0,.077,.105,.083)
+  cuff(skin,-s*.045,-.398,-.06,.04,.063,.043,0,curl)
+  cuff.finish()
  }
  torso.finish()
- return {body,g,arms,legs,knees,eyes,head,phones,look:String(look)}
+ return {body,g,arms,elbows,legs,knees,eyes,head,phones,look:String(look),phase:0,pace:0}
 }
+
+// A complete cycle is two steps. Advance it from actual ground displacement.
+export function stride(rig,dt,travel,run=false){
+ const amount=travel>.0001 && travel<1.2?travel:0
+ rig.phase+=amount*(run?2.35:3.13)
+ rig.pace+=((amount?(run?1:.68):0)-rig.pace)*(1-Math.exp(-dt*18))
+ return Math.sin(rig.phase)*rig.pace*.78
+}
+
 export function pose(o,t,step,dance=false,sit=false,wave=false){
- const {g,head,eyes,legs,knees,arms}=o
- g.position.y=sit?-.39:Math.abs(step)*.095+.012*Math.sin(t*3)
- g.rotation.z=dance?.23*Math.cos(t*9):step*.035
- head.rotation.y=Math.sin(t*1.5)*.092
- head.rotation.z=dance?.16*Math.sin(t*8):-.04
+ const {g,head,eyes,legs,knees,arms,elbows,pace}=o
+ const beat=Math.sin(t*3.1)
+ let support=0
+ g.rotation.z=dance?.23*Math.cos(t*9):step*.045
+ g.rotation.x=-pace*.102
+ g.rotation.y=-step*.13
+ head.rotation.y=Math.sin(t*1.5)*.072+step*.12
+ head.rotation.z=dance?.16*Math.sin(t*8):-.024
+ head.rotation.x=pace*.078
  eyes.scale.y=t%3.7<.115?.09:1
  for(let i=0;i<2;i++){
   const sign=i?1:-1,phase=step*sign
-  legs[i].rotation.x=sit?1.5:phase
-  knees[i].rotation.x=sit?-1.5:Math.min(0,phase)*.7
-  arms[i].rotation.x=-phase*.85
-  arms[i].rotation.z=dance?sign*(1.4+Math.cos(t*8)*.7):i&&wave?2.58+Math.sin(t*13)*.45:sign*(.12+Math.sin(t*3)*.023)
+  const lift=Math.max(0,Math.cos(o.phase)*sign)*pace
+  legs[i].rotation.x=sit?1.5:phase+.36*lift+.09*pace
+  knees[i].rotation.x=sit?-1.5:-.06-.88*lift
+  // Match hip height to the lower shoe, including its heel/toe tilt.
+  const hip=legs[i].rotation.x+g.rotation.x,ankle=hip+knees[i].rotation.x
+  const reach=.443*Math.cos(hip)+.567*Math.cos(ankle)-.053*Math.sin(ankle)+.2*Math.abs(Math.sin(ankle))
+  support=Math.max(support,reach)
+  arms[i].rotation.x=-phase*.94-.18*pace
+  elbows[i].rotation.x=i&&wave?.53:.135+.84*pace
+  arms[i].rotation.z=dance?sign*(1.4+Math.cos(t*8)*.7):i&&wave?2.58+Math.sin(t*13)*.45:sign*(.15+beat*.018)
  }
+ g.position.y=sit?-.46:support-1.014+.006*beat+.038*Math.max(0,pace-.7)
 }
 export function release(body){
  body.traverse(o=>{if(o.userData.baked)o.geometry.dispose()})

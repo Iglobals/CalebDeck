@@ -1,18 +1,28 @@
 import {social} from './social.js'
 import {campus} from './campus.js'
 import {challenge} from './rush.js'
-import {model,pose,release} from './student.js'
+import {model,pose,release,stride} from './student.js'
 import {fitting,closeStudio,renderStudio} from './fitting.js'
 import {places,zone,free,advance,decode} from './world.js'
 const mobile=matchMedia("(pointer:coarse)").matches
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.05,180),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
 r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;r.shadowMap.enabled=!mobile;r.shadowMap.type=T.PCFSoftShadowMap
-scene.background=new T.Color(0x81d5ff);scene.fog=new T.FogExp2(0xc1e7ff,.016)
-const sun=new T.DirectionalLight(0xffe1b4,2.05)
+// Sky and static ground shading work without a mobile shadow-map pass.
+const sky=document.createElement('canvas')
+sky.width=4;sky.height=256
+const skyCtx=sky.getContext('2d'),skyGradient=skyCtx.createLinearGradient(0,0,0,256)
+skyGradient.addColorStop(0,'#439fed')
+skyGradient.addColorStop(.38,'#b6e6ff')
+skyGradient.addColorStop(.62,'#fff1d5')
+skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,4,256)
+scene.background=new T.CanvasTexture(sky)
+scene.background.colorSpace=T.SRGBColorSpace
+scene.fog=new T.FogExp2(0xf5eedf,.014)
+const sun=new T.DirectionalLight(0xffe2b8,2.28)
 sun.position.set(-24,38,20);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-36,right:36,bottom:-36,top:36,far:100})
 sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.024
-scene.add(sun,new T.HemisphereLight(0xfffaff,0xd2cced,1.8))
+scene.add(sun,new T.HemisphereLight(0xeef7ff,0xffdfd1,1.86))
 const cube=new T.BoxGeometry(),orb=new T.DodecahedronGeometry(.5,0),post=new T.CylinderGeometry(.42,.5,1,10),roof=new T.ConeGeometry(.71,1,4).rotateY(Math.PI/4),pi=Math.PI
 const mats=new Map()
 function mesh(parent,g,c,x,y,z,w,h,d){
@@ -29,8 +39,8 @@ function label(str,x,y,z,w,h,rot=0){
  let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));m.position.set(x,y,z);m.rotation.y=rot;scene.add(m)
 }
-box(0x7abf50,0,-.21,0,180,.3,180)
-for(let x=-5;x<5;x++)for(let z=-26;z<29;z++)box([0xe1bda3,0xe7c5af,0xeac8b2][Math.abs(x*7+z*13)%3],x+.5,-.055,z+.5,.993,.11,.993)
+box(0x61b959,0,-.21,0,180,.3,180)
+for(let x=-5;x<5;x++)for(let z=-26;z<29;z++)box([0xe0bca4,0xe6c2aa,0xe8c6b0][Math.abs(x*7+z*13)%3],x+.5,-.055,z+.5,1,.11,1)
 for(let z of [-11,5,-22])for(let s of [-1,1])box(0xe2c2a3,10*s,-.055,z,10,.11,4)
 for(let s of [-1,1]){
  for(let z=-26;z<28;z++)if(![-11,5,-22].some(a=>Math.abs(z+.5-a)<2))box(z%2?white:black,5.14*s,.06,z+.5,.28,.2,1)
@@ -46,6 +56,27 @@ for(let s of [-1,1]){
  box(j===1?gold:blue,u+.44*s,3.53,14,.84,2,.04);box(white,u+.44*s,3,14.03,.84,.14,.03).rotation.z=.49*s
  }
 }
+// Edging, gate lanterns, fluted pillars and hand-painted house colours.
+for(const s of [-1,1]){
+ for(let z=-25;z<23;z+=2){
+  if(Math.abs(z+11)>2&&Math.abs(z-5)>2&&Math.abs(z+22)>2)
+    box(0xb8765c,4.69*s,.004,z,.14,.008,2)
+ }
+ for(const z of [14.1,11.9]){
+  box(black,5.97*s,3.21,z,.43,.73,.4)
+  box(0xffca60,5.97*s,3.23,z,.46,.53,.42)
+  mesh(world,roof,black,5.97*s,3.71,z,.7,.32,.66)
+ }
+ for(let i=0;i<3;i++)box(gold,s*(4.64-i*.17),4.01,13,.14,.16,1.35)
+ for(let j=0;j<4;j++){
+  const z=-18+j*8,x=s*7.5
+  pole(black,x,2.42,z,.126,4.9,.126)
+  ball(gold,x,4.94,z,.24,.24,.24)
+  box(black,x-s*.42,4.74,z,.9,.066,.08)
+  box(j%2?blue:0xd64b3b,x-s*.5,3.77,z,.81,1.83,.055)
+  for(let k=0;k<3;k++)box(k===1?white:gold,x-s*.5,3.46+.22*k,z,.78,.107,.068).rotation.z=-s*.48
+ }
+}
 box(cream,0,5,13,11,1.8,1.18)
 for(let y of [4.12,5.89])box(white,0,y,13,11.5,.17,1.55)
 mesh(world,roof,red,0,6.44,13,11.8,1,2)
@@ -54,35 +85,72 @@ label('PLAY YOUR CAMPUS',0,5,12.39,10,1.44,pi)
 function building(x,z,a,name,w,floors){
  let g=group(world,x,0,z);g.rotation.y=a
  let b=(...args)=>mesh(g,cube,...args),h=3.4*floors
+ const accent=name==='Library'?0x25477e:name==='David Hall'?0x397061:name==='New Cafeteria'?0xc44732:0x7c4250
  b(cream,0,h/2,-6,w,h,11)
+ b(accent,0,.28,-.456,w,.56,.112)
+ for(let side of [-1,1]){
+  b(accent,side*1.12,1.37,-.15,.22,2.74,.65)
+  b(gold,side*1.12,2.64,-.12,.29,.13,.79)
+  b(0x633f39,side*2.75,.31,.22,1.32,.62,.46)
+  b(0xb56640,side*2.75,.6,.22,1.42,.12,.52)
+  for(let j=0;j<9;j++){
+    const u=side*(2.22+j*.13)
+    mesh(g,orb,j%2?0x2a8753:0x5eaf38,u,.76,.25,.36,.5,.48)
+    mesh(g,orb,j%2?0xffb036:0xff6355,u,.98+j%2*.07,.27,.15,.18,.16)
+  }
+ }
+ b(accent,0,2.75,.065,6.75,.13,1.18)
+ b(gold,0,2.84,.065,6.8,.044,1.26)
+ for(let i=0;i<9;i++) b(i%2?0x9e4734:0xa54e36,0,h+.18+i*.18,-.42-i*.53,w+.75-i*.94,.08,.14)
  mesh(g,roof,red,0,h+1,-6,w+1,2,12.6)
  for(let j=0;j<floors;j++){
  let y=j*3.4
  b(white,0,y+3.32,-5.6,w+.5,.26,11.8)
  for(let k=-6;k<=6;k+=2){
  b(white,k,y+1.56,-.46,1.55,2.35,.15)
- b(0x35608a,k,y+1.55,-.33,1.28,2.08,.15)
+ b(0x23476a,k,y+1.55,-.33,1.28,2.08,.15)
+ b(0x65a0bb,k,y+2.31,-.245,1.28,.5,.02)
+ b(0x477993,k,y+1.8,-.245,1.28,.37,.02)
+ b(white,k,y+.48,-.31,1.72,.105,.47)
+ if(j===0&&Math.abs(k)>1){
+  b(accent,k,y+2.78,.02,1.8,.14,.91).rotation.x=.16
+  b(gold,k,y+2.66,.45,1.8,.1,.06)
+ }
  b(white,k,y+1.6,-.22,.06,2.1,.1);b(white,k,y+2,-.22,1.3,.08,.1)
  if(k%4===0)mesh(g,post,white,k,y+1.6,.15,.37,3.2,.37)
  }
  for(let side of [-1,1])for(let m=2;m<11;m+=2){b(white,side*w/2,y+1.6,-m,.1,2.3,1.5);b(0x426489,side*w/2+side*.08,y+1.6,-m,.1,2,1.3)}
  }
  b(0x703825,0,1.3,-.1,2,2.6,.35);b(gold,0,1.26,.1,.08,2.5,.1)
+ for(const side of [-1,1]){
+  b(0x314866,side*.49,1.718,.092,.72,1.24,.04)
+  b(0x6494ac,side*.49,2.126,.12,.68,.39,.021)
+  b(gold,side*.159,1.262,.151,.05,.424,.055)
+  b(0xa15a34,side*.5,.54,.088,.74,.708,.049)
+ }
  label(name.toUpperCase(),x+.45*Math.sin(a),3.35,z+.45*Math.cos(a),6.6,1.17,a)
 }
 building(0,-26,0,'Caleb University',20,3)
 for(let i=1;i<=4;i++){let s=i%2?-1:1;building(s*15,i<3?-11:5,-s*pi/2,places[i][0],14,i===3?1:2)}
 let seed=7
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
+// Curved palm blades replace dozens of overlapping solids per tree.
+const blade=new T.BufferGeometry(),vertices=[],indices=[]
+for(let i=0;i<=9;i++){
+ const t=i/9,w=.39*Math.sin(Math.PI*t)**.68+.015
+ for(const side of [-1,0,1])vertices.push(t*3,1.75*t-2.43*t*t-Math.abs(side)*w*.47,side*w)
+ const n=i*3
+ if(i<9)for(let k=n;k<n+2;k++)indices.push(k,k+1,k+3,k+1,k+4,k+3)
+}
+blade.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+blade.setIndex(indices);blade.computeVertexNormals()
 function palm(x,z,h){
- for(let i=0;i<12;i++)pole(i%2?0x965231:0xbc7740,x,h*(i+.5)/12,z,.48-i*.017,h/12+.04,.48-i*.017)
- for(let j=0;j<12;j++){
- let a=j*2.4,g=group(world,x,h,z);g.rotation.y=a
- for(let i=0;i<6;i++){
- let f=i*.48,leaf=mesh(g,orb,[0x247244,0x50a443,0x84bf32][j%3],f,.5*f-.29*f*f+(j%2)*f*.54,0,.95,.21,.95-i*.1)
- leaf.rotation.z=Math.atan(.5-.58*f+j%2*.54)
+ for(let i=0;i<10;i++)pole(i%2?0x965231:0xbc7740,x,h*(i+.5)/10,z,.42-i*.017,h/10+.045,.42-i*.017)
+ for(let j=0;j<15;j++){
+  const leaf=mesh(world,blade,[0x247244,0x50a443,0x84bf32,0x277856][j%4],x,h,z,.88+(j%3)*.13,1,1)
+  leaf.rotation.order='YXZ';leaf.rotation.y=j*2.4;leaf.rotation.z=(j%5)*.182-.35
  }
- }
+ for(let j=0;j<4;j++)ball(0x7ba238,x+Math.cos(j*1.57)*.21,h-.3,z+Math.sin(j*1.57)*.21,.35,.5,.35)
 }
 for(let s of [-1,1]){
  for(let z of [-20,-14,-7,0,7,19])palm(s*7,z,5.6+rand()*2)
@@ -104,23 +172,56 @@ for(let s of [-1,1]){
  }
 }
 for(let i=0;i<40;i++)ball(white,rand()*105-53,16+rand()*6,-50,13,4,6)
-// Batch static scenery into four instanced draws.
+// Draw a single translucent, world-aligned shade layer. No texture uploads per frame.
+const shade=document.createElement('canvas')
+shade.width=shade.height=1024
+const q=shade.getContext('2d')
+q.translate(512,512);q.scale(16,16)
+q.fillStyle='#321d4a'
+q.globalAlpha=.17
+for(const sign of [-1,1]){
+ for(const z of [-11,5])q.fillRect(sign*15-1.5,z-7,3,14)
+ for(const z of [-20,-14,-7,0,7,19]){
+  q.save()
+  q.translate(sign*7,z)
+  q.rotate(-.56)
+  q.fillRect(0,-.126,4.4,.25)
+  q.translate(4.4,0)
+  for(let k=0;k<11;k++){
+   q.rotate(2.4)
+   q.beginPath()
+   q.ellipse(1.24,0,1.42,.22,0,0,pi*2);q.fill()
+  }
+  q.restore()
+ }
+}
+q.globalAlpha=.23
+q.fillRect(-2.88,9.55,11,2)
+for(const x of [-6,6]){
+ q.beginPath()
+ q.moveTo(x-1,13.6);q.lineTo(x+1,13.6);q.lineTo(x+4.13,9.55);q.lineTo(x+2.12,9.55);q.fill()
+}
+const shadePlane=new T.Mesh(new T.PlaneGeometry(64,64),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}))
+shadePlane.rotation.x=-pi/2;shadePlane.position.y=.009;scene.add(shadePlane)
+// Batch static meshes by shape.
 world.updateMatrixWorld()
-for(let geometry of [cube,orb,post,roof]){
+for(let geometry of [cube,orb,post,roof,blade]){
  let list=[];world.traverse(o=>{if(o.geometry===geometry)list.push(o)})
  let m=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({flatShading:true}),list.length)
+ if(geometry===blade)m.material.side=T.DoubleSide
  list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);m.setColorAt(i,o.material.color)})
  m.castShadow=m.receiveShadow=true;scene.add(m)
 }
 scene.remove(world)
 // Local background characters are never included in online presence.
 const classmates=[[3,2,2,0],[2,1,1,0],[1,3,0,1]].map(outfit=>model(scene,outfit))
-function animateClassmates(t){
+function animateClassmates(t,dt){
  classmates.forEach((o,i)=>{
   const a=t*.27+i*2.12
+  const before=o.body.position.z
   o.body.position.set(i===0?-3.4:i===1?3.5:-2.45,0,Math.sin(a)*10+(i===2?-8:0))
   o.body.rotation.y=Math.cos(a)>0?pi:0
-  pose(o,t,.45*Math.sin(t*7+i)*Math.min(1,Math.abs(Math.cos(a))*4))
+  pose(o,t,stride(o,dt,Math.abs(before-o.body.position.z)))
  })
 }
 function student(look,guest){
@@ -130,7 +231,7 @@ function student(look,guest){
  const c=document.createElement('canvas');c.width=256;c.height=64
  const ctx=c.getContext('2d');ctx.fillStyle='#112249';ctx.beginPath();ctx.roundRect(0,0,256,64,32);ctx.fill()
  ctx.fillStyle='white';ctx.font='bold 32px Arial';ctx.textAlign='center';ctx.fillText('Guest '+guest,128,43)
- let tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));tag.scale.set(1.3,.325,1);tag.position.y=2.9;body.add(tag);body.userData.tag=tag
+ let tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));tag.scale.set(1.3,.325,1);tag.position.y=3.06;body.add(tag);body.userData.tag=tag
  }
  return rig
 }
@@ -239,6 +340,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){onblur();s
 onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(102,2*Math.atan(.48/camera.aspect)*180/pi+8):64;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35,1100/innerWidth));r.setSize(innerWidth,innerHeight)}
 onresize();connect()
 let lastFrame='',prevTime=0
+function turn(body,angle,dt){
+ const delta=angle-body.rotation.y
+ body.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*20))
+}
 function draw(ms){
  requestAnimationFrame(draw)
  if(rush.draw(r,ms)||renderStudio(r,ms*.001)||!me)return
@@ -250,34 +355,38 @@ function draw(ms){
    if(!moving)stopTime=ms
    wasMoving=moving
  }
- let t=ms*.001;animateClassmates(t)
+ let t=ms*.001;animateClassmates(t,dt)
  if(moving)intro=false
  for(const rig of players.values()){
  const {body,p}=rig
  const v=body.position,local=p.id===id
+ const oldX=v.x,oldZ=v.z
  const error=Math.hypot(p.x-v.x,p.z-v.z)
  if(error>4)v.set(p.x,0,p.z)
  if(local&&moving){
    advance(v,cmd.x,cmd.z,dt*(cmd.run?6.4:3.8))
-   body.rotation.y=Math.atan2(-cmd.x,-cmd.z)
+   turn(body,Math.atan2(-cmd.x,-cmd.z),dt)
  }
  if(!local||!moving&&ms-stopTime>140||error>1.6){
    const blend=1-Math.exp(-dt*(local?9:16))
    v.x+=(p.x-v.x)*blend;v.z+=(p.z-v.z)*blend
-   if(!local||!moving)body.rotation.y=local&&intro?pi-.23:p.a
+   if(local&&intro)body.rotation.y=pi-.23
+   else if(!local||!moving)turn(body,p.a,dt)
  }
  if(!local){
    body.visible=v.distanceToSquared(me.body.position)<(mobile?256:1024)
    if(!body.visible)continue
  }
- let dance=p.emote==='Dance',sit=p.emote==='Sit',swing=(local?moving:p.move)?Math.sin(t*12)*.68:dance?Math.sin(t*9)*.45:0
+ const travel=Math.hypot(v.x-oldX,v.z-oldZ)
+ const dance=p.emote==='Dance',sit=p.emote==='Sit'
+ const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local?cmd.run:travel>dt*5)
  pose(rig,t,swing,dance,sit,p.emote==='Wave')
  }
  atlas.update(ms,yaw)
  let {x,z}=me.body.position,s=Math.sin(yaw),c=Math.cos(yaw),d=.3
- while(d<(intro?4.9:6.5)&&freeCamera(x+s*d,z+c*d))d+=.1
+ while(d<(intro?4.56:5.68)&&freeCamera(x+s*d,z+c*d))d+=.1
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
- camera.lookAt(x-s*3,1.7-3*pitch+(intro?.25:.76),z-c*3)
+ camera.lookAt(x-s*3,1.7-3*pitch+(intro?.53:.56),z-c*3)
  const frame=[innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
  if(!moving&&frame===lastFrame&&ms-prevTime<(mobile?65:42)&&![...players.values()].some(o=>o.p.move||o.p.emote))return
  lastFrame=frame;prevTime=ms;r.render(scene,camera)
@@ -317,6 +426,7 @@ $('day').onclick=day
 const atlas=campus({
   scene,players,self:()=>me,menu,button,panel,dialog,visited,actions,toast,day,
   travel(i){
+    intro=false
     send({go:i})
     yaw=i && i<5 ? -Math.sign(places[i][1])*pi/2 : 0
     dialog.close()

@@ -130,6 +130,8 @@ export function challenge({scene,menu,button,dialog,look,players,send,hideExtras
   runner.body.position.set(s.x,height,z)
   runner.body.rotation.z=(s.x-s.lane*laneX)*.085
   runner.body.visible=s.hit<0||Math.sin(s.time*39)>0
+  runner.phase=s.time*14
+  runner.pace=s.wait>0?0:1
   pose(runner,s.time,s.jump?.67:s.wait>0?0:.75*Math.sin(s.time*14))
   prompt.textContent=s.wait>0?'Sprint '+s.lap+'   •   '+Math.ceil(s.wait):s.hit>0?'Ouch!':s.combo>=3?'🔥 '+s.combo+' in a row':''
   for(const item of track.items){
