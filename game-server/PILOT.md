@@ -33,3 +33,11 @@ The local guest harness opened 1,000 synthetic sockets over roughly four seconds
 Deploy the matching client and room service together. The fourth appearance value (0–3) uses the two spare bits of the appearance byte. The live editor previews changes before saving, and Cancel preserves the current look. Three animated classmates are local scenery, excluded from presence counts. The sprint is solo. During a run other players continue to see your avatar at the starting location in their shared world. Scores and gold headphones are stored in the current browser, with no cash value, cloud sync, shared visibility or leaderboard.
 
 For acceptance testing, enter Avatar, rotate and zoom, test the available combinations, cancel once and then save. Join from a second browser to confirm the outfit. Start 8 AM Rush. Change lanes, jump over stripes, lose all hearts, retry, finish all three runs and reopen Avatar. Check the headphones after reload and toggle them off. Verify gameplay in portrait and landscape on physical phones.
+
+## People and public chat
+
+Ship game-server/chat.js alongside server.js and deploy the room first. Its welcome packet enables Nearby on compatible clients. Area messages go to the same location in the same room. Nearby messages can cross a location boundary within 8 world metres. Both audiences are public. The server computes recipients and sender identity and limits chat to one message per 1.2 seconds per connection.
+
+People searches other guests in the current room. Map previews a location once. Mute only hides messages in the receiving client until reconnect. Chat history is held in memory. Persistent blocks, reporting and moderation still need implementation before public launch.
+
+For staging, join with two different accounts, mute and unmute, exchange messages, walk apart across a location boundary and verify both audiences. Confirm Nearby is disabled with a previous room build.
