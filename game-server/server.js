@@ -1,3 +1,4 @@
+import {attachFriends} from './friends.js'
 import {relay} from './chat.js'
 import {getFirestore} from 'firebase-admin/firestore'
 import {launchGate} from './access.js'
@@ -61,7 +62,8 @@ function join(c){
  c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)rooms.delete(instance)})
  const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0,0],move:false,emote:''}
 
- send(c,{id,nearbyChat:true})
+ const contact=attachFriends(c,instance,send)
+ send(c,{id,nearbyChat:true,roomFriends:true})
  let start=0,count=0,jump=0
  c.on('message',b=>{
  if(b.length>512)return c.close(1009)
@@ -70,6 +72,7 @@ function join(c){
  if(++count>45)return c.close(1008)
  let m;try{m=JSON.parse(b)}catch{return}
  if(!m||typeof m!=='object')return
+ if(m.action!==undefined)return contact(m,now)
  const {x,z,look,go,chat,emote}=m
  if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1&&Math.abs(z)<=1)c.input={x,z,time:now,run:m.run===true}
  if(Array.isArray(look)&&look.length===4&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look

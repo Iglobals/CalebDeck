@@ -41,3 +41,11 @@ Ship game-server/chat.js alongside server.js and deploy the room first. Its welc
 People searches other guests in the current room. Map previews a location once. Mute only hides messages in the receiving client until reconnect. Chat history is held in memory. Persistent blocks, reporting and moderation still need implementation before public launch.
 
 For staging, join with two different accounts, mute and unmute, exchange messages, walk apart across a location boundary and verify both audiences. Confirm Nearby is disabled with a previous room build.
+
+## Room friends and direct messages
+
+Deploy friends.js alongside chat.js and server.js before the client. The roomFriends welcome flag enables requests. Use People to request, accept, decline, remove or block. A declined, cancelled or removed connection stays closed until reconnect. Block also filters both public audiences between the two connections. These controls do not hide avatar positions.
+
+Accepted friends can message each other and invite each other to a location in the current room. The server routes DMs to the pair and computes the sender's location for each invite. The recipient chooses whether to travel. Messages pass through the room server and are not end-to-end encrypted. Messages, relationships and blocks are temporary. Reconnecting clears them. Durable account blocks, reporting and moderation are required before broad rollout.
+
+Test with three connections. Check both directions of consent, invite from a second location, verify the third client receives no private packets, then block and verify public filtering and disconnect cleanup.

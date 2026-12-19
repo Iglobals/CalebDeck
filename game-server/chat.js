@@ -13,6 +13,7 @@ export function relay(sender, clients, message, send, now) {
   const area=zone(x,z)
   const packet={from:id,chat:chat.trim(),area,scope}
   for(const peer of clients) {
+    if(sender.links?.get(peer)==='blocked'||peer.links?.get(sender)==='blocked') continue
     const p=peer.p
     const audible=scope==='nearby' ? Math.hypot(x-p.x,z-p.z)<=8 : zone(p.x,p.z)===area
     if(audible) send(peer,packet)
