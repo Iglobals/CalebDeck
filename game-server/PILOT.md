@@ -63,3 +63,9 @@ Check in staging with two connected friends and a bystander. Verify that only th
 Ship the client and room service together. Include game-server/walking.js and preserve the relative paths to public/assets/caleb-life/{world,routes}.js in the server image. Serve rooms.js with the updated game assets. Restart the pilot room between sessions since connections and seat reservations are temporary.
 
 From Campus, walk to each of the five destinations and check that manual movement cancels the route. At New Cafeteria, have two friends sit opposite each other through an Ayo invitation. Confirm a third player can watch the avatars without receiving private moves. At David Hall, check that two players can rest on separate bunks and that leaving releases the seats. The room is shared and has no permanent bed assignments.
+
+## David Hall room assignments
+
+This supersedes the shared room behaviour above. Ship game-server/hall.js with the service and the matching game, rooms, social, routes and style assets. Each campus instance has rooms 204 through 210 with four usable lower bunks per room. The server assigns a free bunk on join and releases it on disconnect. From inside David Hall, use My room to switch to a vacant bunk, change shared lighting or open room chat.
+
+Test with three clients in one campus. Have two race for the same vacant bunk in another room. Confirm only one moves, that the other two can still chat locally, and that the winner no longer receives either area or nearby messages from their old room. Exit the building, return and verify the reservation. Disconnect and check the bunk becomes available. The campus roster, movement snapshots and assignments remain campus-wide. These rooms are social spaces with open registration, not private accommodation. Direct messages still follow the existing friend rules.

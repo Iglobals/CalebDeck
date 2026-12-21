@@ -1,3 +1,4 @@
+import {joinHall} from './hall.js'
 import {setupWalking,walkTick} from './walking.js'
 import {attachAyo} from './ayo.js'
 import {attachFriends} from './friends.js'
@@ -69,6 +70,7 @@ function join(c){
  const contact=attachFriends(c,instance,send)
  const ayo=attachAyo(c,instance,send)
  send(c,{id,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
+ const hall=joinHall(c,instance,send)
  let start=0,count=0
  c.on('message',b=>{
  if(b.length>512)return c.close(1009)
@@ -77,6 +79,7 @@ function join(c){
  if(++count>45)return c.close(1008)
  let m;try{m=JSON.parse(b)}catch{return}
  if(!m||typeof m!=='object')return
+ if(m.hall!==undefined)return hall(m.hall,now)
  if(m.walk!==undefined)return c.walkCommand(m.walk,now)
  if(m.ayo!==undefined)return ayo(m,now)
  if(m.action!==undefined)return contact(m,now)

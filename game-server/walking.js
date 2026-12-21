@@ -33,8 +33,8 @@ export function setupWalking(c,room,send){
       const table=walk==='table'
       const roomId=table?3:2
       if(!table&&inside(p.x,p.z)!==roomId)return
-      const options=table?[11,12]:[13,14]
-      walk=options.find(c.seatFree)
+      const options=table?[11,12]:c.bunk===undefined?[13,14]:[13+c.bunk%4]
+      walk=!table&&c.bunk!==undefined?options[0]:options.find(c.seatFree)
       if(!walk)return send(c,{walkNotice:'Both places are taken.'})
     }else if(!Number.isInteger(walk)||walk<0||walk>10)return
     if(!c.walkTo(walk))send(c,{walkNotice:'Move clear of the wall and try again.'})
@@ -55,7 +55,7 @@ export function walkTick(c){
   const i=destination>5?destination-5:destination
   p.a=facing(i)+(destination>=1&&destination<=5?Math.PI:0)
   if(c.seat){
-    p.a=c.seat===11?0:c.seat===12?Math.PI:c.seat===13?Math.PI:0
+    p.a=c.seat===11?0:c.seat===12?Math.PI:c.seat%2?Math.PI:0
     p.emote='Sit'
     c.until=Infinity
   }

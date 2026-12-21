@@ -5,7 +5,7 @@ export const stops = places.map(([,x,z])=>({x,z}))
 
 // Index 6 to 10 are indoor landings, 11 and 12 are the Ayo benches.
 for(let i=1;i<=5;i++)stops.push(point(i,0,3))
-stops.push(point(3,-2,6),point(3,2,6),point(2,-3,4),point(2,3,4))
+stops.push(point(3,-2,6),point(3,2,6),point(2,-3,4),point(2,3,4),point(2,-3,8),point(2,3,8))
 
 // Segment vs the same expanded footprints used by walking collision.
 export function clear(a,b) {
