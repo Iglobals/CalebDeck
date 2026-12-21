@@ -1,3 +1,5 @@
+import {interior} from './rooms.js'
+import {inside,point,facing} from './world.js'
 import {ayoTable} from './ayo-ui.js'
 import {social} from './social.js'
 import {campus} from './campus.js'
@@ -122,25 +124,18 @@ function building(x,z,a,name,w,floors){
  }
  for(let side of [-1,1])for(let m=2;m<11;m+=2){b(white,side*w/2,y+1.6,-m,.1,2.3,1.5);b(0x426489,side*w/2+side*.08,y+1.6,-m,.1,2,1.3)}
  }
- b(0x703825,0,1.3,-.1,2,2.6,.35);b(gold,0,1.26,.1,.08,2.5,.1)
+ b(0x14282b,0,1.3,-.1,2.28,2.7,.35)
+ b(0xe9b578,0,2.51,.112,1.93,.09,.07)
  for(const side of [-1,1]){
-  b(0x314866,side*.49,1.718,.092,.72,1.24,.04)
-  b(0x6494ac,side*.49,2.126,.12,.68,.39,.021)
-  b(gold,side*.159,1.262,.151,.05,.424,.055)
-  b(0xa15a34,side*.5,.54,.088,.74,.708,.049)
+  b(0x314866,side*.87,1.25,.092,.31,2.38,.04)
+  b(0x6494ac,side*.87,2.126,.12,.31,.39,.021)
+  b(gold,side*.72,1.262,.151,.05,.424,.055)
+  b(0xa15a34,side*.87,.54,.088,.34,.708,.049)
  }
  label(name.toUpperCase(),x+.45*Math.sin(a),3.35,z+.45*Math.cos(a),6.6,1.17,a)
 }
 building(0,-26,0,'Caleb University',20,3)
 for(let i=1;i<=4;i++){let s=i%2?-1:1;building(s*15,i<3?-11:5,-s*pi/2,places[i][0],14,i===3?1:2)}
-// The board sits on the cafeteria terrace beside the approach.
-box(0x723c25,-14.25,.86,7.67,1.02,.14,2.02)
-for(const x of [-14.63,-13.87])for(const z of [6.9,8.44])pole(0x56301f,x,.416,z,.13,.832,.13)
-for(const x of [-14.46,-14.04])for(let k=0;k<6;k++){
- pole(0x371c17,x,.94,6.93+k*.29,.246,.029,.246)
- for(const offset of [-.046,.046])ball(0xffcf79,x+offset,.97,6.93+k*.29,.061,.061,.061)
-}
-label('AYO',-14.86,1.65,7.67,1.65,.53,pi/2)
 let seed=7
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
 // Curved palm blades replace dozens of overlapping solids per tree.
@@ -222,10 +217,51 @@ for(let geometry of [cube,orb,post,roof,blade]){
  m.castShadow=m.receiveShadow=true;scene.add(m)
 }
 scene.remove(world)
+const exterior=scene.children.filter(o=>!o.isLight)
+const rooms=new Map()
+let indoors=0,walking=null,compatible=false
+function switchRoom(next){
+ if(next===indoors)return
+ const old=indoors
+ if(old) rooms.get(old).visible=false
+ indoors=next
+ if(next&&!rooms.has(next)){
+   const room=interior(next)
+   rooms.set(next,room);scene.add(room)
+ }
+ if(next)rooms.get(next).visible=true
+ exterior.forEach(o=>o.visible=!next)
+ document.body.classList.toggle('indoors',!!next)
+ yaw=facing(next||old)+(next?0:pi)
+ pitch=next?.27:.16
+ intro=false
+ if(next)toast(places[next][0]+(next===2?' · Room 204':''))
+}
 // Local background characters are never included in online presence.
 const classmates=[[3,2,2,0],[2,1,1,0],[1,3,0,1]].map(outfit=>model(scene,outfit))
 function animateClassmates(t,dt){
  classmates.forEach((o,i)=>{
+  if(indoors){
+   // Local residents are scenery. Only live players carry guest name tags.
+   const spots=indoors===2?[[3.75,8.45,pi/2,true],[-2.2,8.25,pi,false]]:
+     indoors===3?[[3.42,4,-pi/2,true],[-3.42,4,pi/2,true],[2,8.52,pi,false]]:
+     [[-2.63,2.88,0,false],[3.95,5.84,0,false]]
+   if(indoors===3&&ayo.practice()&&![...players.values()].some(r=>r!==me&&r.p.emote==='Sit'&&inside(r.p.x,r.p.z)===3)){
+     const seat=me.p.z>5?2:-2
+     spots[2]=[seat,6,seat===2?pi/2:-pi/2,true]
+   }
+   const spot=spots[i]
+   o.body.visible=!!spot
+   if(!spot)return
+   const [u,v,a,seated]=spot
+   const {x,z}=point(indoors,u,v)
+   o.body.position.set(x,0,z)
+   o.body.rotation.y=facing(indoors)+a
+   pose(o,t+i,0,false,seated)
+   if(indoors===2 && seated)o.g.position.y+=.29
+   return
+  }
+  o.body.visible=true
   const a=t*.27+i*2.12
   const before=o.body.position.z
   o.body.position.set(i===0?-3.4:i===1?3.5:-2.45,0,Math.sin(a)*10+(i===2?-8:0))
@@ -268,8 +304,20 @@ window.addEventListener('message',event=>{
  ws.onclose=e=>{ayo.reset(false);if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
- if(m.ayo){ayo.receive(m.ayo);return}
- if(m.id){ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.ayo){
+   ayo.receive(m.ayo)
+   if(m.ayo.approaching){intro=false;if(!atBoard())walking='table'}
+   if(m.ayo.closed)walking=null
+   return
+ }
+ if(m.walkNotice){toast(m.walkNotice);return}
+ if(m.walking!==undefined){walking=m.walking;intro=false;return}
+ if(m.arrived!==undefined){
+   walking=null
+   if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
+   return
+ }
+ if(m.id){compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -303,6 +351,13 @@ function menu(name){
 }
 function button(text,fn,parent=panel){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 $('close').onclick=()=>dialog.close()
+function walk(index){
+ if(!compatible){toast('Room update required. Reconnect to enter.');return}
+ atlas.cancel()
+ if(dialog.open)dialog.close()
+ intro=false
+ send({walk:index})
+}
 function travel(){atlas.open()}
 $('quest').onclick=$('where').onclick=travel
 function chat(){socialUI.chat()}
@@ -314,13 +369,35 @@ function avatar(){
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}
 function friends(){socialUI.people()}
-$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Visit all five destinations on foot or use Map. Tap People to find a player’s area. Select Walk here to follow the gold dots or Fast travel to jump there. Area chat reaches your location. Nearby reaches anyone within 8 m. Mute hides a guest’s messages for this session. Keep personal details private.'}
+$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Visit all five destinations on foot or use Map. Select a campus destination to walk through its entrance. Move manually to take control. Tap People to find a player’s area. Select Walk here to follow the gold dots or Fast travel to jump there. Area chat reaches your location. Nearby reaches anyone within 8 m. Mute hides a guest’s messages for this session. Keep personal details private.'}
 ;['Map','People','Chat','Emotes','Avatar'].forEach((name,i)=>{
  let b=button(name,[travel,friends,chat,emotes,avatar][i],document.querySelector('nav'))
  b.innerHTML=icon(['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 4q6 3 0 7M19 15q4 1 3 6','M4 3h16q2 0 2 2v11q0 2-2 2H9l-6 4V5q0-2 1-2M8 9h9M8 13h6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 14q4 6 8 0M9 9v1M15 9v1','M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z'][i])+name
 })
+const startAyo=()=>{
+ if(ayo.busy() || atBoard())ayo.open()
+ else walk('table')
+}
+function atBoard(){
+ return me && inside(me.p.x,me.p.z)===3 && me.p.emote==='Sit' && Math.abs(me.p.x+21)<.25 && Math.abs(Math.abs(me.p.z-5)-2)<.25
+}
+$('exitRoom').onclick=()=>walk(indoors)
+$('interact').onclick=()=>{
+ if(walking!==null&&ayo.busy()){ayo.open();return}
+ if(walking!==null){send({walk:'stop'});walking=null;return}
+ if(!indoors)return walk(area+5)
+ if(indoors===3)return startAyo()
+ if(indoors===2&&me.p.emote!=='Sit')return walk('bed')
+ day()
+}
 const rush=challenge({scene,menu,button,dialog,look:()=>look,players,send,
- hideExtras:hidden=>classmates.forEach(o=>o.body.visible=!hidden),
+ hideExtras:hidden=>{
+   classmates.forEach(o=>o.body.visible=!hidden)
+   if(indoors){
+     rooms.get(indoors).visible=!hidden
+     exterior.forEach(o=>o.visible=hidden)
+   }
+ },
  reset:()=>{
  if(me){removeStudent(me.body);const next=student(look,id);next.p=me.p;next.body.position.copy(me.body.position);players.set(id,next);me=next}
  prev=0;lastFrame=''}})
@@ -328,8 +405,9 @@ onkeydown=e=>{if(rush.key(e))return;if(!$('studio').hidden){if(e.key==='Escape')
 onkeyup=e=>delete keys[e.key.toLowerCase()]
 onblur=()=>{for(let k in keys)delete keys[k];jx=jz=0}
 let canvas=$('game'),stick=$('stick')
-let cx=0,cy=0
-canvas.onpointerdown=e=>{cx=e.clientX;cy=e.clientY;canvas.setPointerCapture(e.pointerId)}
+let cx=0,cy=0,dragging=false
+canvas.onlostpointercapture=()=>{dragging=false}
+canvas.onpointerdown=e=>{dragging=true;cx=e.clientX;cy=e.clientY;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw-=(e.clientX-cx)*.006;cx=e.clientX;pitch=Math.max(-.07,Math.min(.86,pitch+(e.clientY-cy)*.004));cy=e.clientY}}
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
 stick.onpointermove=e=>{
@@ -340,7 +418,7 @@ stick.onpointermove=e=>{
 stick.onlostpointercapture=()=>{jx=jz=0;stick.firstChild.style.transform=''}
 let lastSent=0,wasMoving=false,prev=0,stopTime=0
 function input(){
- if(dialog.open||ws?.readyState!==1||document.hidden)return {x:0,z:0}
+ if(ayo.locked()||dialog.open||ws?.readyState!==1||document.hidden)return {x:0,z:0}
  const x=jx+(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0)
  const z=jz+(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)
  const n=Math.max(1,Math.hypot(x,z)),c=Math.cos(yaw),s=Math.sin(yaw)
@@ -360,12 +438,26 @@ function draw(ms){
  const dt=Math.min(.06,(ms-prev)/1000);prev=ms
  if(!dialog.open)yaw+=dt*1.6*((keys.q||0)-(keys.e||0))
  const cmd=input(),moving=!!(cmd.x||cmd.z)
+ if(moving)walking=null
  if(moving!==wasMoving||moving&&ms-lastSent>=60){
    send(cmd);lastSent=ms
    if(!moving)stopTime=ms
    wasMoving=moving
  }
- let t=ms*.001;animateClassmates(t,dt)
+ let t=ms*.001
+ const room=inside(me.p.x,me.p.z)
+ if(room===3&&rooms.has(3))rooms.get(3).userData.updateSeeds(ayo.board())
+ switchRoom(room)
+ animateClassmates(t,dt)
+ const nearDoor=!room&&area>0&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
+ const use=$('interact')
+ const label=walking!==null?'Stop walking':nearDoor?'Enter '+places[area][0]:
+   room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
+ if(use.textContent!==label){use.textContent=label;use.hidden=!label}
+ if(walking!==null && me.p.move&&!moving){
+   const angle=me.p.a-yaw
+   yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*4))
+ }
  if(moving)intro=false
  for(const rig of players.values()){
  const {body,p}=rig
@@ -384,20 +476,45 @@ function draw(ms){
    else if(!local||!moving)turn(body,p.a,dt)
  }
  if(!local){
-   body.visible=v.distanceToSquared(me.body.position)<(mobile?256:1024)
+   body.visible=inside(p.x,p.z)===room&&v.distanceToSquared(me.body.position)<(mobile?256:1024)
    if(!body.visible)continue
  }
  const travel=Math.hypot(v.x-oldX,v.z-oldZ)
  const dance=p.emote==='Dance',sit=p.emote==='Sit'
  const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local?cmd.run:travel>dt*5)
  pose(rig,t,swing,dance,sit,p.emote==='Wave')
+ if(room===2 && sit && Math.abs(p.x-19)<.1 && Math.abs(Math.abs(p.z+11)-3)<.1){
+   rig.g.position.y+=.28
+   rig.g.position.z=.84
+ }else rig.g.position.z=0
  }
  atlas.update(ms,yaw)
  let {x,z}=me.body.position,s=Math.sin(yaw),c=Math.cos(yaw),d=.3
+ if(room){
+   // A cutaway from the entrance side keeps the avatars in view at the threshold.
+   const home=facing(room)
+   if(atBoard() && walking===null && !dragging){
+     const diff=home-yaw
+     yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*6))
+   }
+   const delta=Math.atan2(Math.sin(yaw-home),Math.cos(yaw-home))
+   yaw=home+Math.max(-1.02,Math.min(1.02,delta))
+   const center=point(room,0,atBoard()?6:4)
+   const close=atBoard()
+   const follow=close?0:.69
+   const px=center.x+(x-center.x)*follow,pz=center.z+(z-center.z)*follow
+   const depth=close?5.32:5.65
+   camera.position.set(px+Math.sin(yaw)*depth,3.4+pitch*2,pz+Math.cos(yaw)*depth)
+   if(room===5)camera.position.x=Math.max(-6.2,Math.min(6.2,camera.position.x))
+   else camera.position.z=Math.max(places[room][2]-6.2,Math.min(places[room][2]+6.2,camera.position.z))
+   const seatedPanel=close&&dialog.open&&panel.classList.contains('ayoPanel')&&camera.aspect<.9
+   camera.lookAt(px-Math.sin(yaw)*1.25,seatedPanel?-2.05:close?1.14:1.38,pz-Math.cos(yaw)*1.25)
+ }else{
  while(d<(intro?4.56:5.68)&&freeCamera(x+s*d,z+c*d))d+=.1
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
  camera.lookAt(x-s*3,1.7-3*pitch+(intro?.53:.56),z-c*3)
- const frame=[innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
+ }
+ const frame=[room,innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
  if(!moving&&frame===lastFrame&&ms-prevTime<(mobile?65:42)&&![...players.values()].some(o=>o.p.move||o.p.emote))return
  lastFrame=frame;prevTime=ms;r.render(scene,camera)
 }
@@ -409,7 +526,7 @@ const actions=['Plan a study day','Study for a test','Take a nap','Eat jollof ri
 const cost=[0,25,-45,-30,15,35],gain=[0,3,0,0,1,4]
 function updateDay(p){
  const [,x,z]=places[area]
- near=Math.hypot(p.x-x,p.z-z)<3.8
+ near=!!inside(p.x,p.z)||Math.hypot(p.x-x,p.z-z)<3.8
  const line=(near?actions[area]:'My day')+' · '+hour+':00'
  if($('day').dataset.line!==line){
  $('day').dataset.line=line
@@ -429,19 +546,14 @@ function day(){
  energy=Math.min(100,energy-cost[i]);points+=gain[i];hour++;day()
  })
  }
- if(near&&area===3&&!$('ayo').hidden)button('Play Ayo',ayo.open)
+ if(area===3&&!$('ayo').hidden)button('Go to the Ayo table',startAyo)
  button('Campus map',travel)
 }
 $('day').onclick=day
 
 const atlas=campus({
   scene,players,self:()=>me,menu,button,panel,dialog,visited,actions,toast,day,
-  travel(i){
-    intro=false
-    send({go:i})
-    yaw=i && i<5 ? -Math.sign(places[i][1])*pi/2 : 0
-    dialog.close()
-  }
+  travel:walk
 })
 
 const socialUI=social({
@@ -452,3 +564,24 @@ setInterval(()=>{if(dialog.open) socialUI.update()},350)
 
 const ayo=ayoTable({menu,button,panel,dialog,send,toast,
   friends:socialUI.friendIds,locate:i=>atlas.open(i)})
+
+$('ayo').onclick=startAyo
+$('activities').onclick=()=>{
+ menu('Campus')
+ panel.className='campusMenu'
+ const captions=['','Study desks & books','Hostel · Room 204','Dining hall & Ayo','Stage & seating','Lecture room']
+ const counts=places.map(()=>0)
+ for(const {p} of players.values())if(p.id!==id)counts[inside(p.x,p.z)]++
+ for(const i of [3,2,1,4,5]){
+  const item=button('',()=>i===indoors?day():walk(i+5))
+  item.dataset.number='0'+i
+  const title=document.createElement('span')
+  title.textContent=places[i][0]
+  const detail=document.createElement('small')
+  detail.textContent=captions[i]+(i===indoors?' · Here':'')+(counts[i]?' · '+counts[i]+' inside':'')
+  title.append(detail)
+  item.append(title)
+ }
+ if(!indoors)button('8 AM Rush',()=>{dialog.close();$('rush').click()})
+ button('My day · '+energy+'% energy',day)
+}

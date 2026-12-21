@@ -1,4 +1,4 @@
-import {places,zone} from './world.js'
+import {places,zone,inside} from './world.js'
 import {tones,kits} from './student.js'
 
 const $=id=>document.getElementById(id)
@@ -26,7 +26,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
   const links=new Map(), pending=new Set()
   let enabled=false, filter='All', peer=null
   const channel=()=>peer!==null?'dm-'+peer:scope==='nearby'?'nearby':area()
-  const distance=p=>self()?Math.hypot(self().p.x-p.x,self().p.z-p.z):Infinity
+  const distance=p=>self()&&inside(p.x,p.z)===inside(self().p.x,self().p.z)?Math.hypot(self().p.x-p.x,self().p.z-p.z):Infinity
   let scope='area',lastKey='',lastPost=0,shownChannel
   const active=id=>dialog.open && $(id)
   const nav=document.querySelectorAll('nav button')
@@ -114,7 +114,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     const query=$('find').value.trim().toLowerCase()
     const others=Array.from(players.values()).filter(o=>o!==self()).map(o=>o.p)
     const here=others.filter(p=>distance(p)<=8).length
-    const key=others.map(p=>[p.id,zone(p.x,p.z),distance(p)<=8,p.look,muted.has(p.id)].join()).join('|')+'#'+players.size
+    const key=others.map(p=>[p.id,zone(p.x,p.z),inside(p.x,p.z),distance(p)<=8,p.look,muted.has(p.id)].join()).join('|')+'#'+players.size
     if(!force && key===lastKey) return
     lastKey=key
     $('population').textContent=players.size+' in this room  ·  '+here+' nearby'
@@ -128,7 +128,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
       if(i===2)b.textContent='Friends '+states.filter(s=>s==='friends').length
     }
     for(const p of others.sort((a,b)=>distance(a)-distance(b))) {
-      const place=places[zone(p.x,p.z)][0]
+      const place=places[zone(p.x,p.z)][0]+(inside(p.x,p.z)?' · Inside':'')
       if(!(name(p.id)+' '+place).toLowerCase().includes(query)) continue
       const state=links.get(p.id)
       if(filter==='Requests' && state!=='incoming') continue
@@ -218,7 +218,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     shownChannel=key
     unread.delete(key)
     for(const id of ['area','nearby']) $('tab-'+id)?.setAttribute('aria-pressed',id===scope)
-    $('audience').textContent=peer!==null?'Private · just you two':scope==='area'?'Public · '+places[area()][0]:'Public · within 8 m of you'
+    $('audience').textContent=peer!==null?'Private · just you two':scope==='area'?'Public · '+places[area()][0]:'Nearby · 8 m in this space'
     badge()
     const thread=$('thread')
     thread.replaceChildren()
@@ -233,6 +233,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     }
     if(!thread.childElementCount) add(thread,'div','empty','Start the conversation. Keep personal details private.')
     thread.scrollTop=thread.scrollHeight
+    if(force && !document.activeElement?.matches('input'))dialog.scrollTop=0
   }
   function update(){
     if(active('roster')) roster()

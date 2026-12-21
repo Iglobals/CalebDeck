@@ -12,7 +12,7 @@ test('tour stops accessible from spawn without fast travel',()=>{
  places.forEach(([,x,z],i)=>{assert(seen.has(x+','+z));assert.equal(zone(x,z),i)})
 })
 test('walls, gate piers, tree trunks and buildings block movement',()=>{
- for(const p of [[6,13],[15,13],[7,7],[19,-11],[-21,5],[0,-26]])assert.equal(free(...p),false)
+ for(const p of [[6,13],[15,13],[7,7],[19,-16],[-21,5],[3,-26]])assert.equal(free(...p),false)
  assert(free(0,13))
 })
 import {encode,decode,advance} from '../public/assets/caleb-life/world.js'

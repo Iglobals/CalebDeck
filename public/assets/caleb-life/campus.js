@@ -1,18 +1,18 @@
-import {places,obstacles,zone} from './world.js'
+import {places,obstacles,zone,inside} from './world.js'
 import {route,stops,distance} from './routes.js'
 
 const $=id=>document.getElementById(id)
 // Place number badges beside entrances so players standing there stay visible.
 const badge=({x,z})=>({x:x?x+Math.sign(x)*6:6,z})
-const project=({x,z})=>[300+x*10,265+z*10]
-const navy='#112444', gold='#ffd051'
+const project=({x,z})=>[300+x*10,Math.max(20,265+z*10)]
+const navy='#163136', gold='#f2bf86'
 
 function landscape() {
   const base=document.createElement('canvas')
   base.width=600
   base.height=500
   const ctx=base.getContext('2d')
-  ctx.fillStyle='#93d69d'
+  ctx.fillStyle='#809b86'
   ctx.fillRect(0,0,600,500)
   function rect(x,z,w,h,color,radius=0) {
     const [a,b]=project({x,z})
@@ -23,7 +23,7 @@ function landscape() {
   }
   rect(0,-1,10,50,'#fff2d5')
   for(const z of [-11,5,-22]) rect(0,z,30,4,'#fff2d5',5)
-  for(const [x,z,w,h] of obstacles) {
+  for(const [x,z,w,h] of obstacles.slice(0,16)) {
     if(w===1) {
       rect(x,z+.3,2.6,2.6,'#318867',14)
       rect(x,z-.3,2.3,2.3,'#51b776',14)
@@ -33,6 +33,10 @@ function landscape() {
       rect(x,z,w-.6,h-.6,'#de755b',6)
       if(h>10) rect(x,z,w-3,h-3,'#f39370',4)
     }
+  }
+  for(const x of [-21,21])for(const z of [-11,5]){
+    rect(x,z,12,14,'#fff6db',8)
+    rect(x,z,11,13,'#b57554',6)
   }
   return base
 }
@@ -73,7 +77,7 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
     ctx.drawImage(base,0,0)
     ctx.beginPath()
     for(const p of points) ctx.lineTo(...project(p))
-    ctx.strokeStyle='#4b4ce2'
+    ctx.strokeStyle='#276859'
     ctx.lineWidth=full?8:14
     ctx.lineJoin='round'
     ctx.stroke()
@@ -86,7 +90,7 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
       ctx.lineWidth=full?4:6
       ctx.stroke()
     }
-    for(const [i,stop] of stops.entries()) {
+    for(const [i,stop] of stops.slice(0,6).entries()) {
       pin(stop,full?10:16,i===focus?gold:navy)
       if(full) {
         pin(badge(stop),22,i===focus?gold:navy)
@@ -128,14 +132,15 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
       const label=(i+1)+'  '+places[i][0]+(visited.has(i)?' ✓':'')
       if(tile.textContent!==label) tile.textContent=label
     })
-    const preview=p?route(p,selected):[]
+    const preview=p?route(p,selected?selected+5:0):[]
     paint(plan,selected,preview)
-    const here=p && distance(p,stops[selected])<3.8
+    const here=p && (selected?inside(p.x,p.z)===selected:distance(p,stops[0])<2)
     const n=counts[selected]
     $('details').textContent=actions[selected]+' · '+(n?n+' other'+(n===1?'':'s')+' here':'Quiet')
-    $('walk').textContent=here?'My day':'Walk here'
+    $('walk').textContent=here?'My day':selected?'Walk inside':'Walk here'
     $('walk').disabled=!p
-    $('jump').disabled=!p||here
+    $('jump').disabled=!p||here||!selected
+    $('guideRoute').disabled=!p||here
   }
 
   function open(index) {
@@ -147,7 +152,7 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
     plan=$('plan')
     plan.onclick=e=>{
       const x=e.offsetX*600/plan.clientWidth,y=e.offsetY*500/plan.clientHeight
-      const hit=stops.findIndex(p=>{
+      const hit=stops.slice(0,6).findIndex(p=>{
         const [a,b]=project(p)
         const [c,d]=project(badge(p))
         return Math.min(Math.hypot(x-a,y-b),Math.hypot(x-c,y-d))<45
@@ -156,13 +161,17 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
     }
     tiles=places.map((_,i)=>button('',()=>{selected=i;refresh()},$('tiles')))
     button('',()=>{
-      if(distance(self().p,stops[selected])<3.8) return day()
+      if(selected?inside(self().p.x,self().p.z)===selected:distance(self().p,stops[0])<2)return day()
+      cancel()
+      travel(selected?selected+5:0)
+    },$('choices')).id='walk'
+    button('To entrance',()=>{cancel();travel(selected)},$('choices')).id='jump'
+    button('Show walking directions',()=>{
       target=selected
       guide.hidden=false
       dialog.close()
       last=0
-    },$('choices')).id='walk'
-    button('Fast travel',()=>{cancel();travel(selected)},$('choices')).id='jump'
+    }).id='guideRoute'
     refresh()
   }
   $('radar').onclick=()=>open()
@@ -183,5 +192,5 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
     paint(mini,target,path)
     if(dialog.open && plan?.isConnected) refresh()
   }
-  return {open,update}
+  return {open,update,cancel}
 }

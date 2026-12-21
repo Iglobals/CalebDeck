@@ -1,7 +1,11 @@
-import {free, obstacles, places} from './world.js'
+import {free, obstacles, places, point} from './world.js'
 
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 export const stops = places.map(([,x,z])=>({x,z}))
+
+// Index 6 to 10 are indoor landings, 11 and 12 are the Ayo benches.
+for(let i=1;i<=5;i++)stops.push(point(i,0,3))
+stops.push(point(3,-2,6),point(3,2,6),point(2,-3,4),point(2,3,4))
 
 // Segment vs the same expanded footprints used by walking collision.
 export function clear(a,b) {
@@ -24,7 +28,7 @@ export function clear(a,b) {
 const fields=new Map()
 function field(index) {
   if (fields.has(index)) return fields.get(index)
-  const queue=[stops[index]], grid=new Map()
+  const queue=[stops[index]], grid=new Map([[queue[0].x+64*queue[0].z,queue[0]]])
   for (const point of queue) {
     for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const x=point.x+dx,z=point.z+dz,key=x+64*z

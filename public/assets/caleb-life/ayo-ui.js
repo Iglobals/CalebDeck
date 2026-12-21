@@ -136,6 +136,11 @@ export function ayoTable({menu,button,panel,dialog,send,toast,friends,locate}){
     }
   }
   function receive(data){
+    if(data.approaching){
+      if(visible())dialog.close()
+      toast('Meeting at the Ayo table…')
+      return
+    }
     if(data.error){
       if(visible()){
         open()
@@ -159,6 +164,7 @@ export function ayoTable({menu,button,panel,dialog,send,toast,friends,locate}){
       history.unshift('You '+score[side]+' – '+score[1-side]+' '+name(rival))
       history.length=Math.min(history.length,5)
     }
+    if(data.ply===0&&previous?.invite&&!dialog.open){open();return}
     if(visible()){
       clearInterval(animation)
       if(previous?.number===data.number&&previous.pits&&data.pits)render(previous)
@@ -169,5 +175,7 @@ export function ayoTable({menu,button,panel,dialog,send,toast,friends,locate}){
     }
   }
   launcher.onclick=open
-  return {open,reset,receive}
+  return {open,reset,receive,busy:()=>!!state,board:()=>state?.pits,
+    locked:()=>state&&!state.end&&!state.invite,
+    practice:()=>state?.rival===null&&!state.end}
 }
