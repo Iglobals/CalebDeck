@@ -337,3 +337,41 @@ dialog:has(.decor) h2{margin:0 0 14px}
 .decor button[aria-pressed=true]{outline:2px solid #ffdaa0;outline-offset:1px;color:#ffdda4}
 .decor>div:first-of-type button[aria-pressed=true]::after{content:'✓';color:white;font-size:20px}
 .decor .saveDecor{margin:17px 0 0;background:#ffcf89;color:#16252d;width:100%;font-weight:650}
+
+/* Student phone */
+footer nav #phone{background:#385851;color:#fff3d8}
+dialog:has(.handset){width:min(360px,94vw);max-height:88dvh;border-radius:32px;padding:24px 19px;background:linear-gradient(153deg,#244849,#11252b 45%,#0c171f);border:4px solid #385356;box-shadow:0 18px 52px #05131770}
+dialog:has(.handset) h2{margin:4px 0 19px;letter-spacing:-.6px}
+.handset{gap:12px;font-size:14px}
+.handset p,.handset h3,.handset figure{margin:0}
+.handset p{font-size:12px;color:#bbcccb;line-height:1.5}
+.handset h3{font-size:22px;font-weight:550}
+.handset button{padding:13px 11px;margin:0;font-size:14px}
+.handset .returnHome{justify-self:start;background:transparent;color:#fbd8a9;border:none;padding:0 0 6px}
+.handset .cover{position:relative;isolation:isolate;overflow:hidden;padding:19px 16px;border-radius:19px;background:linear-gradient(120deg,#fad69d,#ed9979);color:#271f20;text-align:left}
+.handset .cover:after{content:'';position:absolute;width:127px;height:127px;border-radius:100%;border:18px double #fff5;right:-43px;bottom:-39px;z-index:-1}
+.handset .cover div{font-weight:650;font-size:19px;margin:12px 0 7px;letter-spacing:-.45px}
+.handset .cover span{font-size:12px}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:15px 6px;padding:9px 0}
+.apps button{background:none;border:none;display:grid;justify-items:center;gap:7px;font-size:12px;padding:0;color:#fff;position:relative}
+.apps svg{width:49px;height:49px;border-radius:16px;padding:11px;background:#406a62;stroke-width:1.65}
+.apps button:nth-child(3n+1) svg{background:#954f38}
+.apps button:nth-child(3n) svg{background:#43567c}
+.apps button:nth-child(5) svg{background:#946935}
+.handset .primary{background:#ffcf91;color:#1c2828;font-weight:650}
+.handset .lineItem,.handset .currentStop{display:flex;justify-content:space-between;padding:13px;border-radius:12px;background:#ffffff0c}
+.handset .currentStop{color:#ffdcaa}
+.handset .pack{display:flex;align-items:center;gap:10px}
+.handset .pack svg{margin:0;width:34px;height:34px;color:#90aad2}
+.handset .pack:nth-of-type(3) svg{color:#ef8152}
+.handset .pack:nth-of-type(4) svg{color:#4eab83}
+.handset .pack:nth-of-type(5) svg{color:#bf97ff}
+.handset .pack span:last-child{margin-left:auto;font-size:12px}
+.handset .pack:disabled{opacity:.62}
+.handset .convo{text-align:left}
+.handset .convo span{display:block;color:#c3d4d3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}
+.handset,.handset>*{min-width:0}
+.handset canvas{width:100%;border-radius:13px}
+.handset figcaption{padding:6px 0 10px}
+.prints{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prints canvas{max-height:24vh;object-fit:cover}

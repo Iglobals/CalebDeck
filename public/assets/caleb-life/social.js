@@ -96,9 +96,9 @@ export function social({flatOf,players,self,panel,dialog,menu,button,locate,send
       if(!dialog.open) toast(name(m.from)+' · '+m.chat)
     }
   }
-  function people() {
+  function people(tab) {
     peer=null
-    filter='All'
+    filter=tab==='Requests'?'Requests':'All'
     menu('People')
     panel.className='social'
     panel.innerHTML='<div class="signal" id="population"></div><input id="find" type="search" placeholder="Search guest or location" aria-label="Search this room"><div class="channels" id="views"></div><div id="roster"></div><div id="feedback" role="status">Friends and messages last for this room session.</div>'
@@ -242,5 +242,13 @@ export function social({flatOf,players,self,panel,dialog,menu,button,locate,send
     if(active('thread')) renderChat(false)
   }
   const friendIds=()=>Array.from(links.keys()).filter(id=>links.get(id)==='friends')
-  return {people,chat,receive,contact,reset,update,friendIds}
+  function inbox(){
+    const requests=[...links.values()].filter(state=>state==='incoming').length
+    const threads=friendIds().filter(id=>!muted.has(id)).map(id=>{
+      const last=history.findLast(m=>m.key==='dm-'+id)
+      return {id,unread:pending.has(id),preview:last?.chat??'Start a conversation'}
+    }).sort((a,b)=>Number(b.unread)-Number(a.unread))
+    return {threads,requests,alerts:requests+threads.filter(t=>t.unread).length}
+  }
+  return {inbox,people,chat,receive,contact,reset,update,friendIds}
 }

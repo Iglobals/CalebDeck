@@ -48,7 +48,7 @@ function batch(parent){
  }
  return add
 }
-export function model(parent,look,champion=false){
+export function model(parent,look,champion=false,bag=0){
  const [tone,fit,style,extra=0]=look
  const skin=tones[tone],coat=kits[fit],navy=0x19203c,hair=0x211724,cream=0xfff7ea,ink=0x130f1a,gold=0xffba33
  const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.025,0)
@@ -148,10 +148,11 @@ export function model(parent,look,champion=false){
   for(const s of [-1,1])torso(trim,s*.165,1.203,-.146,.017,.077,.013,s*.6)
  }
  // Canvas rucksack with a flap, a brass clasp and a stitched front pocket.
- torso(navy,0,1.104,.211,.255,.521,.131,0,jacket)
- torso(0x405179,0,1.14,.335,.201,.194,.053,0,band)
+ const [canvas,flap]=[[navy,0x405179],[0x993926,0xef8152],[0x145842,0x4eab83],[0x502979,0xb07de1]][bag]
+ torso(canvas,0,1.104,.211,.255,.521,.131,0,jacket)
+ torso(flap,0,1.14,.335,.201,.194,.053,0,band)
  torso(gold,0,1.3,.383,.144,.011,.01)
- torso(0x394a73,0,1.414,.316,.223,.13,.053)
+ torso(bag?flap:0x394a73,0,1.414,.316,.223,.13,.053)
  torso(0xb76937,0,1.397,.374,.039,.081,.012)
  torso(gold,0,1.375,.39,.022,.023,.008)
  for(const s of [-1,1]){
