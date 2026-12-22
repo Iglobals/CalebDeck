@@ -1,10 +1,11 @@
+import {relay} from './chat.js'
 import {getFirestore} from 'firebase-admin/firestore'
 import {launchGate} from './access.js'
 import http from 'node:http'
 import {WebSocketServer} from 'ws'
 import {initializeApp} from 'firebase-admin/app'
 import {getAuth} from 'firebase-admin/auth'
-import {places,zone,encode,advance} from '../public/assets/caleb-life/world.js'
+import {places,encode,advance} from '../public/assets/caleb-life/world.js'
 const origin=process.env.DECK_ORIGIN
 if(!origin || new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin || !process.env.FIREBASE_PROJECT_ID)throw Error('Set HTTPS DECK_ORIGIN and FIREBASE_PROJECT_ID')
 initializeApp({projectId:process.env.FIREBASE_PROJECT_ID})
@@ -60,8 +61,8 @@ function join(c){
  c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)rooms.delete(instance)})
  const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0,0],move:false,emote:''}
 
- send(c,{id})
- let start=0,count=0,last=0,jump=0
+ send(c,{id,nearbyChat:true})
+ let start=0,count=0,jump=0
  c.on('message',b=>{
  if(b.length>512)return c.close(1009)
  const now=Date.now()
@@ -74,10 +75,7 @@ function join(c){
  if(Array.isArray(look)&&look.length===4&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look
  if(Number.isInteger(go)&&places[go]&&now-jump>600){jump=now;p.x=places[go][1];p.z=places[go][2];c.input=null}
  if(['Wave','Dance','Sit'].includes(emote)){p.emote=emote;c.until=now+3500}
- if(typeof chat==='string'&&chat.trim()&&chat.length<=120&&now-last>=1200){
- last=now
- for(const peer of instance.clients)if(zone(peer.p.x,peer.p.z)===zone(p.x,p.z))send(peer,{from:p.id,chat:chat.trim(),area:zone(p.x,p.z)})
- }
+ if(chat!==undefined) relay(c,instance.clients,m,send,now)
  })
 }
 setInterval(()=>{for(const c of room.clients){if(!c.live)c.terminate();else{c.live=false;c.ping()}}},20000)
