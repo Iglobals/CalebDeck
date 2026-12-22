@@ -1,3 +1,5 @@
+import {social} from './social.js'
+import {campus} from './campus.js'
 import {challenge} from './rush.js'
 import {model,pose,release} from './student.js'
 import {fitting,closeStudio,renderStudio} from './fitting.js'
@@ -132,7 +134,7 @@ function student(look,guest){
  }
  return rig
 }
-const players=new Map(),visited=new Set(),keys={},log=[],dialog=document.querySelector('dialog'),panel=document.querySelector('section')
+const players=new Map(),visited=new Set(),keys={},dialog=document.querySelector('dialog'),panel=document.querySelector('section')
 let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=JSON.parse(localStorage.look||'[0,0,0,0]'),timer,area=0
 if(look.length===3)look.push(0)
 let intro=true
@@ -156,12 +158,9 @@ window.addEventListener('message',event=>{
  ws.onclose=e=>{if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
- if(m.id){id=m.id;send({look});return}
- if(m.chat){
- let line='Guest '+m.from+' · '+m.chat
- log.push([m.area,line]);if(log.length>25)log.shift()
- toast(line);messages();return
- }
+ if(m.id){socialUI.reset(m.nearbyChat===true);id=m.id;send({look});return}
+ if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
+ if(m.chat){socialUI.receive(m);return}
  if($('online').textContent!==m.players.length+' online')$('online').textContent=m.players.length+' online'
  for(let [i,o] of players)if(!m.players.some(p=>p.id===i)){removeStudent(o.body);players.delete(i)}
  for(let p of m.players){
@@ -187,45 +186,14 @@ window.addEventListener('message',event=>{
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
 $('where').innerHTML=icon('M12 22S4 14 4 9a8 8 0 1 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0')+'<span id="place">Main Gate</span>⌄'
 function menu(name){
+ panel.className=''
  document.querySelector('h2').textContent=name;panel.replaceChildren();dialog.showModal()
 }
 function button(text,fn,parent=panel){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 $('close').onclick=()=>dialog.close()
-function travel(){
- menu('Campus map')
- let map=document.createElement('canvas');map.id='plan';map.width=620;map.height=320;panel.append(map)
- let ctx=map.getContext('2d');ctx.fillStyle='#88c672';ctx.fillRect(0,0,620,320)
- ctx.fillStyle='#ffe1b6';ctx.fillRect(260,0,100,320)
- for(let z of [-11,5])ctx.fillRect(110,170+z*6-12,400,24)
- places.forEach(([name,x,z],i)=>{
- let a=310+x*16,b=170+z*6
- ctx.fillStyle=i===area?'#fbc647':'#142e57';ctx.beginPath();ctx.roundRect(a-99,b-20,198,40,12);ctx.fill()
- ctx.fillStyle=i===area?'#142e57':'white';ctx.font='bold 20px Arial';ctx.textAlign='center';ctx.fillText(name,a,b+7)
- })
- if(me){ctx.fillStyle='#1760ff';ctx.strokeStyle='white';ctx.lineWidth=4;ctx.beginPath();ctx.arc(310+me.p.x*10,170+me.p.z*6,9,0,pi*2);ctx.fill();ctx.stroke()}
- map.onclick=e=>{let a=e.offsetX*620/map.clientWidth,b=e.offsetY*320/map.clientHeight
- places.forEach(([,x,z],i)=>{if(Math.abs(a-310-x*16)<99&&Math.abs(b-170-z*6)<20)panel.querySelectorAll('button')[i].click()})}
-
- places.forEach(([name,x,z],i)=>destination(i,name,x,z))
-}
-function destination(i,name,x,z){
- button((i===area?'● ':visited.has(i)?'✓ ':'')+name,()=>{
- send({go:i});yaw=i&&i<5?Math.sign(x)*-pi/2:0;dialog.close()
- })
-}
+function travel(){atlas.open()}
 $('quest').onclick=$('where').onclick=travel
-function messages(){
- if(!$('log'))return
- $('log').textContent=log.filter(v=>v[0]===area).slice(-5).map(v=>v[1]).join('\n')||'No messages here yet.'
-}
-function chat(){
- menu(places[area][0]+' chat')
- panel.innerHTML='<div id="log"></div><input maxlength="120" placeholder="Say hello…" aria-label="Message">'
- messages()
- let input=panel.lastChild
- function post(){if(input.value.trim()){send({chat:input.value});input.value=''}}
- input.onkeydown=e=>{if(e.key==='Enter')post()};button('Send',post);input.focus()
-}
+function chat(){socialUI.chat()}
 function avatar(){
  fitting(look,(next,headset)=>{
  if(me)me.phones.visible=headset
@@ -233,9 +201,8 @@ function avatar(){
  })
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}
-function friends(){menu('On campus');for(let {p} of players.values())button('Guest '+p.id+(p.id===id?' (you)':'')+' · '+places[zone(p.x,p.z)][0],()=>joinGuest(p))}
-function joinGuest(p){send({go:zone(p.x,p.z)});dialog.close()}
-$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Visit all five destinations on foot or use Map. Tap People to travel to another guest’s area. Chat is public within each area. This is a guest demo. Keep personal details private.'}
+function friends(){socialUI.people()}
+$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Visit all five destinations on foot or use Map. Tap People to find a player’s area. Select Walk here to follow the gold dots or Fast travel to jump there. Area chat reaches your location. Nearby reaches anyone within 8 m. Mute hides a guest’s messages for this session. Keep personal details private.'}
 ;['Map','People','Chat','Emotes','Avatar'].forEach((name,i)=>{
  let b=button(name,[travel,friends,chat,emotes,avatar][i],document.querySelector('nav'))
  b.innerHTML=icon(['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 4q6 3 0 7M19 15q4 1 3 6','M4 3h16q2 0 2 2v11q0 2-2 2H9l-6 4V5q0-2 1-2M8 9h9M8 13h6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 14q4 6 8 0M9 9v1M15 9v1','M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z'][i])+name
@@ -305,6 +272,7 @@ function draw(ms){
  let dance=p.emote==='Dance',sit=p.emote==='Sit',swing=(local?moving:p.move)?Math.sin(t*12)*.68:dance?Math.sin(t*9)*.45:0
  pose(rig,t,swing,dance,sit,p.emote==='Wave')
  }
+ atlas.update(ms,yaw)
  let {x,z}=me.body.position,s=Math.sin(yaw),c=Math.cos(yaw),d=.3
  while(d<(intro?4.9:6.5)&&freeCamera(x+s*d,z+c*d))d+=.1
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
@@ -344,3 +312,18 @@ function day(){
  button('Campus map',travel)
 }
 $('day').onclick=day
+
+const atlas=campus({
+  scene,players,self:()=>me,menu,button,panel,dialog,visited,actions,toast,day,
+  travel(i){
+    send({go:i})
+    yaw=i && i<5 ? -Math.sign(places[i][1])*pi/2 : 0
+    dialog.close()
+  }
+})
+
+const socialUI=social({
+  players,self:()=>me,panel,dialog,menu,button,locate:i=>atlas.open(i),
+  send,connected:()=>ws?.readyState===1,toast
+})
+setInterval(()=>{if(dialog.open) socialUI.update()},350)
