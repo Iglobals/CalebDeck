@@ -48,3 +48,26 @@ test('area and proximity chat reach only the same David Hall room',()=>{
    assert.deepEqual(recipients,[1,2,3,4])
  }
 })
+test('restore respects occupants, decor follows the resident and clears on exit',()=>{
+ const world=campus(),[a,b,c]=world.clients
+ for(const peer of [a,b]) {
+   peer.p.x=0
+   peer.change({restore:true,bed:26,style:17},1)
+   peer.change({restore:true,bed:27,style:3},2)
+   peer.p.x=18
+ }
+ assert.equal(a.bunk,26)
+ assert.equal(b.bunk,1)
+ assert.equal(world.styles[26],17)
+ assert.equal(world.styles[1],17)
+ c.change({style:24},1000)
+ assert.equal(world.styles[2],null)
+ c.change({style:21,bed:26},2000)
+ assert.equal(world.styles[26],17)
+ assert.equal(world.styles[2],21)
+ c.change(27,3000)
+ assert.equal(world.styles[27],21)
+ assert.equal(world.styles[2],null)
+ c.emit('close')
+ assert.equal(world.styles[27],null)
+})
