@@ -57,3 +57,9 @@ Deploy game-server/ayo.js with the room service and public/assets/caleb-life/ayo
 Choose solo practice or invite a confirmed friend in the same room. The inviter takes the first turn. Invitations last 30 seconds, with a ten-second cooldown between sends. Closing the panel preserves the table. Each turn expires after two minutes. Leaving, disconnecting, blocking or removing the other player closes the table. Only completed games appear in recent results, up to five per connection. No currency, account ranking or permanent history is involved.
 
 Check in staging with two connected friends and a bystander. Verify that only the invited player can accept, both players see their own row at the bottom, legal moves change after a turn, the bystander receives no table state, and leaving frees both players for another game.
+
+## Walkable interiors
+
+Ship the client and room service together. Include game-server/walking.js and preserve the relative paths to public/assets/caleb-life/{world,routes}.js in the server image. Serve rooms.js with the updated game assets. Restart the pilot room between sessions since connections and seat reservations are temporary.
+
+From Campus, walk to each of the five destinations and check that manual movement cancels the route. At New Cafeteria, have two friends sit opposite each other through an Ayo invitation. Confirm a third player can watch the avatars without receiving private moves. At David Hall, check that two players can rest on separate bunks and that leaving releases the seats. The room is shared and has no permanent bed assignments.

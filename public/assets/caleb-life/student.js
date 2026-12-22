@@ -17,7 +17,7 @@ const shadow=new T.MeshBasicMaterial({color:0x302343,transparent:true,opacity:.2
 const disk=new T.CircleGeometry(1,20)
 const vector=new T.Vector3(),matrix=new T.Matrix4(),normals=new T.Matrix3(),obj=new T.Object3D()
 export const tones=[0xaf5e36,0x68331f,0x8c4224,0xe2965f]
-export const kits=[0xf1a31b,0x4158df,0xbd2452,0x137964]
+export const kits=[0xb56a38,0x35446a,0x8f3046,0x1f5649]
 function joint(parent,x=0,y=0,z=0){
  const node=new T.Group()
  node.position.set(x,y,z)
@@ -51,8 +51,8 @@ function batch(parent){
 export function model(parent,look,champion=false){
  const [tone,fit,style,extra=0]=look
  const skin=tones[tone],coat=kits[fit],navy=0x19203c,hair=0x211724,cream=0xfff7ea,ink=0x130f1a,gold=0xffba33
- const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.126,0)
- head.scale.set(.815,.89,.815)
+ const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.025,0)
+ head.scale.set(.626,.703,.626)
  const footShadow=new T.Mesh(disk,shadow);footShadow.rotation.x=-Math.PI/2
  footShadow.position.y=.014;footShadow.scale.set(.53,.33,1);body.add(footShadow)
  const face=batch(head),torso=batch(g)
@@ -64,11 +64,11 @@ export function model(parent,look,champion=false){
   face(skin,s*.355,-.02,.005,.073,.099,.063)
   face(0x81392a,s*.38,-.022,-.045,.031,.054,.017)
   if(style>1)face(gold,s*.384,-.106,-.02,.031,.032,.031)
-  eye(cream,s*.139,0,0,.069,.066,.035)
-  eye(ink,s*.135,0,-.022,.048,.059,.028)
+  eye(cream,s*.139,0,0,.058,.052,.033)
+  eye(ink,s*.135,0,-.022,.04,.046,.027)
   eye(0xffffff,s*.135-.014,.029,-.048,.014,.016,.009)
-  face(hair,s*.14,.118,-.313,.085,.016,.021,s*.04)
-  eye(hair,s*.143,.045,-.017,.068,.011,.016,s*.03)
+  face(hair,s*.14,.099,-.316,.085,.016,.021,s*.04)
+  eye(hair,s*.143,.037,-.017,.068,.011,.016,s*.03)
   face(0x8c4030,s*.046,-.085,-.37,.012,.007,.009,0,bead)
   if(extra&1)face(navy,s*.145,.001,-.37,.119,.109,.116,0,ring)
  }
@@ -126,7 +126,7 @@ export function model(parent,look,champion=false){
  }
  face.finish()
  const trim=fit===0?navy:cream, denim=fit===1?0x34334a:fit===2?0x385282:navy
- torso(skin,0,1.768,0,.117,.189,.121)
+ torso(skin,0,1.746,0,.098,.16,.103)
  torso(denim,0,1.013,0,.255,.117,.175)
  torso(coat,0,1.01,0,.288,.689,.192,0,jacket)
  torso(trim,0,1.015,0,.269,.073,.181,0,band)
@@ -214,8 +214,8 @@ export function pose(o,t,step,dance=false,sit=false,wave=false){
   const hip=legs[i].rotation.x+g.rotation.x,ankle=hip+knees[i].rotation.x
   const reach=.443*Math.cos(hip)+.567*Math.cos(ankle)-.053*Math.sin(ankle)+.2*Math.abs(Math.sin(ankle))
   support=Math.max(support,reach)
-  arms[i].rotation.x=-phase*.94-.18*pace
-  elbows[i].rotation.x=i&&wave?.53:.135+.84*pace
+  arms[i].rotation.x=sit?.46:-phase*.94-.18*pace
+  elbows[i].rotation.x=i&&wave?.53:sit?1.09:.135+.84*pace
   arms[i].rotation.z=dance?sign*(1.4+Math.cos(t*8)*.7):i&&wave?2.58+Math.sin(t*13)*.45:sign*(.15+beat*.018)
  }
  g.position.y=sit?-.46:support-1.014+.006*beat+.038*Math.max(0,pace-.7)

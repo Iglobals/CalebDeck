@@ -71,6 +71,7 @@ export function attachAyo(c,room,send){
   }
   function release(match,reason){
     clearTimeout(match.timer)
+    if(match.approaching)match.seats[1].cancelWalk()
     for(const player of match.seats){
       player.match=null
       if(reason) tell(player,{closed:reason})
@@ -97,6 +98,7 @@ export function attachAyo(c,room,send){
     const match=c.match
     if(!match){
       if(msg.ayo!=='practice' && msg.ayo!=='invite')return fail('Table unavailable')
+      if(c.atTable && !c.atTable())return fail('Walk to an Ayo bench first.')
       const seats=[c]
       if(msg.ayo==='invite'){
         if(now-(c.lastAyoInvite??-Infinity)<10000)return fail('Wait 10 seconds between invitations.')
@@ -113,6 +115,23 @@ export function attachAyo(c,room,send){
     if(match.number!==msg.number) return fail('Already at a table')
     if(msg.ayo==='leave')return c.leaveAyo()
     if(msg.ayo==='accept'&&!match.g&&match.seats[1]===c){
+      if(match.approaching)return
+      if(c.atTable && !c.atTable()){
+        const seat=match.seats[0].seat===11?12:11
+        if(!c.seatFree(seat)||!c.walkTo(seat))return release(match,'The other bench is occupied')
+        match.approaching=true
+        clearTimeout(match.timer)
+        match.timer=setTimeout(()=>release(match,'Invitation expired'),60000)
+        match.timer.unref()
+        for(const player of match.seats)tell(player,{approaching:true})
+        c.seated=()=>{
+          if(c.match!==match)return
+          match.approaching=false
+          match.g=board()
+          advance(match)
+        }
+        return
+      }
       match.g=board()
       return advance(match)
     }
