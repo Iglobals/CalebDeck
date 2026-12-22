@@ -28,6 +28,11 @@ export function interior(i){
   const label=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
   label.position.set(u,y,-v)
   root.add(label)
+  return value=>{
+   ctx.fillStyle=bg;ctx.fillRect(0,0,768,144)
+   ctx.fillStyle=fg;ctx.fillText(value,384,99,700)
+   map.needsUpdate=true
+  }
  }
  function plant(u,v){
   pot(clay,u,.4,v,.43,.8,.43)
@@ -121,12 +126,23 @@ export function interior(i){
   root.userData.updateSeeds(undefined)
   sign('AYO',0,.8,5.192,1.23,.32,'#472516')
  }else if(i===2){
-  sign('DAVID   /   204',0,3.68,10.78,4.3,.9,'#223c4a')
+  const number=sign('DAVID   /   204',0,3.68,10.78,4.3,.9,'#223c4a')
+  root.userData.hall=(flat,lit)=>{
+   number('DAVID   /   '+(204+flat))
+   for(const mesh of root.children)if(mesh.isInstancedMesh)mesh.material.color.set(lit?0xffffff:0x8490ad)
+  }
   b(0x365664,0,.009,5.5,4.3,.016,7.2)
   for(const s of [-1,1]){
    b(brass,s*1.99,.024,5.5,.035,.015,7)
    for(const z of [4,8.5]){
     const u=s*4.8
+    const bed=(s===1?1:0)+(z===4?0:2)
+    sign('BUNK   '+ 'ABCD'[bed],u,2.39,z-1.58,1.53,.29,'#19323e')
+    // Folded laundry and a suitcase beneath each lower bunk.
+    b([clay,fern,0x475c90,0xa97832][bed],u,.24,z-1.18,1.46,.42,.55)
+    b(brass,u,.29,z-1.47,.38,.065,.04)
+    b(ivory,u+.33,2.98,z-.68,.76,.18,.62)
+    b(fern,u+.33,3.11,z-.68,.74,.1,.61)
     for(const x of [-.98,.98])for(const d of [-1.5,1.5])b(ink,u+x,1.66,z+d,.09,3.32,.09)
     for(const level of [.52,2.42]){
      b(edge,u,level,z,2.06,.18,3.12)

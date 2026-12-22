@@ -220,6 +220,57 @@ scene.remove(world)
 const exterior=scene.children.filter(o=>!o.isLight)
 const rooms=new Map()
 let indoors=0,walking=null,compatible=false
+let hall,viewFlat,hasRoommates=false
+const flatOf=player=>hall?Math.floor(hall.beds.indexOf(player)/4):0
+const myRoom=()=>204+flatOf(id)
+const letter=()=> 'ABCD'[hall.beds.indexOf(id)%4]
+function updateHall(){
+ if(hall)rooms.get(2)?.userData.hall(flatOf(id),hall.lights[flatOf(id)])
+}
+function roomMenu(flat=flatOf(id)){
+ viewFlat=flat
+ menu('David Hall')
+ panel.className='bunks'
+ const bar=document.createElement('div')
+ panel.append(bar)
+ button('‹',()=>roomMenu((flat+6)%7),bar).ariaLabel='Previous room'
+ const title=document.createElement('strong')
+ title.textContent='Room '+(204+flat)
+ bar.append(title)
+ button('›',()=>roomMenu((flat+1)%7),bar).ariaLabel='Next room'
+ const info=document.createElement('p')
+ info.textContent='Your bunk · '+myRoom()+' / '+letter()+'   ·   Held until disconnect'
+ panel.append(info)
+ const plan=document.createElement('div')
+ plan.className='floorPlan'
+ panel.append(plan)
+ for(const i of [2,3,0,1]){
+   const index=flat*4+i,guest=hall.beds[index],mine=guest===id
+   const seat=button('Bunk '+ 'ABCD'[i],()=>{
+     if(mine&&onBed())return day()
+     dialog.close()
+     send({hall:index})
+   },plan)
+   seat.disabled=!!guest&&!mine
+   seat.classList.toggle('own',mine)
+   const status=document.createElement('small')
+   const pos=players.get(guest)?.p
+   const here=pos&&inside(pos.x,pos.z)===2
+   status.textContent=mine?(onBed()?'Your bed':'Go to bed'):guest?'Guest '+guest+(here?' · Here':' · Away'):'Move here'
+   seat.append(status)
+ }
+ if(flat!==flatOf(id))button('Back to my room',()=>roomMenu())
+ else{
+   button(hall.lights[flat]?'Dim lights':'Turn lights up',()=>{send({hall:'light'});dialog.close()})
+   button('Room chat',chat)
+   if(onBed())button('Rest · My day',day)
+ }
+}
+function onBed(){
+ if(!me||me.p.emote!=='Sit')return false
+ const {x,z}=me.p
+ return (Math.abs(x-19)<.1||Math.abs(x-23)<.1)&&Math.abs(Math.abs(z+11)-3)<.1
+}
 function switchRoom(next){
  if(next===indoors)return
  const old=indoors
@@ -229,13 +280,14 @@ function switchRoom(next){
    const room=interior(next)
    rooms.set(next,room);scene.add(room)
  }
+ if(next===2)updateHall()
  if(next)rooms.get(next).visible=true
  exterior.forEach(o=>o.visible=!next)
  document.body.classList.toggle('indoors',!!next)
  yaw=facing(next||old)+(next?0:pi)
  pitch=next?.27:.16
  intro=false
- if(next)toast(places[next][0]+(next===2?' · Room 204':''))
+ if(next)toast(places[next][0]+(next===2?' · Room '+myRoom():''))
 }
 // Local background characters are never included in online presence.
 const classmates=[[3,2,2,0],[2,1,1,0],[1,3,0,1]].map(outfit=>model(scene,outfit))
@@ -243,7 +295,7 @@ function animateClassmates(t,dt){
  classmates.forEach((o,i)=>{
   if(indoors){
    // Local residents are scenery. Only live players carry guest name tags.
-   const spots=indoors===2?[[3.75,8.45,pi/2,true],[-2.2,8.25,pi,false]]:
+   const spots=indoors===2?(hasRoommates?[]:[[-1.5,8.25,pi,false]]):
      indoors===3?[[3.42,4,-pi/2,true],[-3.42,4,pi/2,true],[2,8.52,pi,false]]:
      [[-2.63,2.88,0,false],[3.95,5.84,0,false]]
    if(indoors===3&&ayo.practice()&&![...players.values()].some(r=>r!==me&&r.p.emote==='Sit'&&inside(r.p.x,r.p.z)===3)){
@@ -310,6 +362,14 @@ window.addEventListener('message',event=>{
    if(m.ayo.closed)walking=null
    return
  }
+ if(m.hall){
+   hall=m.hall
+   const start=flatOf(id)*4
+   hasRoommates=hall.beds.slice(start,start+4).some(guest=>guest&&guest!==id)
+   updateHall()
+   if(dialog.open&&panel.classList.contains('bunks'))roomMenu(viewFlat)
+   return
+ }
  if(m.walkNotice){toast(m.walkNotice);return}
  if(m.walking!==undefined){walking=m.walking;intro=false;return}
  if(m.arrived!==undefined){
@@ -317,7 +377,7 @@ window.addEventListener('message',event=>{
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
    return
  }
- if(m.id){compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.id){hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -387,6 +447,7 @@ $('interact').onclick=()=>{
  if(walking!==null){send({walk:'stop'});walking=null;return}
  if(!indoors)return walk(area+5)
  if(indoors===3)return startAyo()
+ if(indoors===2&&hall)return roomMenu()
  if(indoors===2&&me.p.emote!=='Sit')return walk('bed')
  day()
 }
@@ -452,7 +513,7 @@ function draw(ms){
  const nearDoor=!room&&area>0&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
  const use=$('interact')
  const label=walking!==null?'Stop walking':nearDoor?'Enter '+places[area][0]:
-   room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
+   room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2&&hall?'My room · '+myRoom():room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
  if(use.textContent!==label){use.textContent=label;use.hidden=!label}
  if(walking!==null && me.p.move&&!moving){
    const angle=me.p.a-yaw
@@ -476,14 +537,14 @@ function draw(ms){
    else if(!local||!moving)turn(body,p.a,dt)
  }
  if(!local){
-   body.visible=inside(p.x,p.z)===room&&v.distanceToSquared(me.body.position)<(mobile?256:1024)
+   body.visible=(room!==2||flatOf(id)===flatOf(p.id))&&inside(p.x,p.z)===room&&v.distanceToSquared(me.body.position)<(mobile?256:1024)
    if(!body.visible)continue
  }
  const travel=Math.hypot(v.x-oldX,v.z-oldZ)
  const dance=p.emote==='Dance',sit=p.emote==='Sit'
  const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local?cmd.run:travel>dt*5)
  pose(rig,t,swing,dance,sit,p.emote==='Wave')
- if(room===2 && sit && Math.abs(p.x-19)<.1 && Math.abs(Math.abs(p.z+11)-3)<.1){
+ if(room===2 && sit && (Math.abs(p.x-19)<.1||Math.abs(p.x-23)<.1) && Math.abs(Math.abs(p.z+11)-3)<.1){
    rig.g.position.y+=.28
    rig.g.position.z=.84
  }else rig.g.position.z=0
@@ -541,7 +602,9 @@ function day(){
  button('Start next day',()=>{days++;energy=70;hour=8;points=0;dialog.close()})
  }else if(near&&area){
  let i=area
- button(actions[i]+' · 1 hour · '+(cost[i]>0?'−':'+')+Math.abs(cost[i])+'% energy',()=>{
+ if(i===2&&hall&&!onBed()){
+   button(indoors===2?'Go to bed':'Walk to David Hall',()=>walk(indoors===2?'bed':7))
+ }else button(actions[i]+' · 1 hour · '+(cost[i]>0?'−':'+')+Math.abs(cost[i])+'% energy',()=>{
  if(energy<cost[i]){panel.textContent='Low energy. Head to David Hall or the New Cafeteria.';button('Campus map',travel);return}
  energy=Math.min(100,energy-cost[i]);points+=gain[i];hour++;day()
  })
@@ -557,7 +620,7 @@ const atlas=campus({
 })
 
 const socialUI=social({
-  players,self:()=>me,panel,dialog,menu,button,locate:i=>atlas.open(i),
+  flatOf,players,self:()=>me,panel,dialog,menu,button,locate:i=>atlas.open(i),
   send,connected:()=>ws?.readyState===1,toast
 })
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
@@ -569,11 +632,11 @@ $('ayo').onclick=startAyo
 $('activities').onclick=()=>{
  menu('Campus')
  panel.className='campusMenu'
- const captions=['','Study desks & books','Hostel · Room 204','Dining hall & Ayo','Stage & seating','Lecture room']
+ const captions=['','Study desks & books','Room '+myRoom()+(hall?' / Bunk '+letter():''),'Dining hall & Ayo','Stage & seating','Lecture room']
  const counts=places.map(()=>0)
- for(const {p} of players.values())if(p.id!==id)counts[inside(p.x,p.z)]++
+ for(const {p} of players.values())if(p.id!==id&&(inside(p.x,p.z)!==2||flatOf(p.id)===flatOf(id)))counts[inside(p.x,p.z)]++
  for(const i of [3,2,1,4,5]){
-  const item=button('',()=>i===indoors?day():walk(i+5))
+  const item=button('',()=>i===indoors?(i===2&&hall?roomMenu():day()):walk(i+5))
   item.dataset.number='0'+i
   const title=document.createElement('span')
   title.textContent=places[i][0]

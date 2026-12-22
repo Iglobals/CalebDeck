@@ -20,20 +20,22 @@ function face(parent,look=[0,0]) {
   add(badge,'span','hair')
 }
 
-export function social({players,self,panel,dialog,menu,button,locate,send,connected,toast}) {
+export function social({flatOf,players,self,panel,dialog,menu,button,locate,send,connected,toast}) {
   const muted=new Set(), history=[], unread=new Set()
   const area=()=>self()?zone(self().p.x,self().p.z):0
   const links=new Map(), pending=new Set()
   let enabled=false, filter='All', peer=null
-  const channel=()=>peer!==null?'dm-'+peer:scope==='nearby'?'nearby':area()
-  const distance=p=>self()&&inside(p.x,p.z)===inside(self().p.x,self().p.z)?Math.hypot(self().p.x-p.x,self().p.z-p.z):Infinity
+  const inHall=()=>self()&&inside(self().p.x,self().p.z)===2
+  const localKey=key=>inHall()?key+'-hall-'+flatOf(self().p.id):key
+  const channel=()=>peer!==null?'dm-'+peer:localKey(scope==='nearby'?'nearby':area())
+  const distance=p=>self()&&(!inHall()||flatOf(p.id)===flatOf(self().p.id))&&inside(p.x,p.z)===inside(self().p.x,self().p.z)?Math.hypot(self().p.x-p.x,self().p.z-p.z):Infinity
   let scope='area',lastKey='',lastPost=0,shownChannel
   const active=id=>dialog.open && $(id)
   const nav=document.querySelectorAll('nav button')
   function badge() {
     nav[1].classList.toggle('unread',pending.size>0 || [...links.values()].includes('incoming'))
     nav[2].classList.toggle('unread',unread.size>0)
-    for(const id of ['area','nearby']) $('tab-'+id)?.classList.toggle('unread',unread.has(id==='area'?area():id))
+    for(const id of ['area','nearby']) $('tab-'+id)?.classList.toggle('unread',unread.has(localKey(id==='area'?area():id)))
   }
   let nearbySupported=false
   function reset(supported,friends) {
@@ -84,7 +86,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
   }
   function receive(m) {
     if(muted.has(m.from)) return
-    const key=m.scope==='nearby'?'nearby':m.area
+    const key=localKey(m.scope==='nearby'?'nearby':m.area)
     history.push({...m,key,time:clock.format(new Date()),look:players.get(m.from)?.p.look})
     if(history.length>100) history.shift()
     if(active('thread') && key===channel()) renderChat(true)
@@ -114,7 +116,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     const query=$('find').value.trim().toLowerCase()
     const others=Array.from(players.values()).filter(o=>o!==self()).map(o=>o.p)
     const here=others.filter(p=>distance(p)<=8).length
-    const key=others.map(p=>[p.id,zone(p.x,p.z),inside(p.x,p.z),distance(p)<=8,p.look,muted.has(p.id)].join()).join('|')+'#'+players.size
+    const key=others.map(p=>[p.id,flatOf(p.id),zone(p.x,p.z),inside(p.x,p.z),distance(p)<=8,p.look,muted.has(p.id)].join()).join('|')+'#'+players.size
     if(!force && key===lastKey) return
     lastKey=key
     $('population').textContent=players.size+' in this room  ·  '+here+' nearby'
@@ -128,7 +130,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
       if(i===2)b.textContent='Friends '+states.filter(s=>s==='friends').length
     }
     for(const p of others.sort((a,b)=>distance(a)-distance(b))) {
-      const place=places[zone(p.x,p.z)][0]+(inside(p.x,p.z)?' · Inside':'')
+      const place=places[zone(p.x,p.z)][0]+(inside(p.x,p.z)===2?' · Room '+(204+flatOf(p.id)):inside(p.x,p.z)?' · Inside':'')
       if(!(name(p.id)+' '+place).toLowerCase().includes(query)) continue
       const state=links.get(p.id)
       if(filter==='Requests' && state!=='incoming') continue
@@ -218,7 +220,7 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     shownChannel=key
     unread.delete(key)
     for(const id of ['area','nearby']) $('tab-'+id)?.setAttribute('aria-pressed',id===scope)
-    $('audience').textContent=peer!==null?'Private · just you two':scope==='area'?'Public · '+places[area()][0]:'Nearby · 8 m in this space'
+    $('audience').textContent=peer!==null?'Private · just you two':scope==='area'?(inHall()?'Room '+(204+flatOf(self().p.id))+' · Inside only':'Public · '+places[area()][0]):'Nearby · 8 m in this space'
     badge()
     const thread=$('thread')
     thread.replaceChildren()

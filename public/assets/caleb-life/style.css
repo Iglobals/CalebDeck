@@ -313,3 +313,15 @@ dialog section button,.social button{box-shadow:none;background:#25373c;font-wei
  dialog:has(#thread){max-height:84dvh}
  dialog:has(#thread) #thread{height:clamp(115px,32dvh,302px)}
 }
+
+section.bunks>div{display:flex;align-items:center;justify-content:space-between}
+section.bunks>div>button{width:auto;margin:0;min-width:44px;font-size:22px}
+section.bunks p{font-size:13px;color:#bbccda;text-align:center}
+section.bunks .floorPlan{display:grid;grid-template-columns:1fr 1fr;gap:10px 21px;border:1px solid #61717e;border-radius:12px;padding:12px;margin:14px 0;background:#101e29}
+section.bunks .floorPlan button{background:#293e4c;color:#fff;font-size:15px;text-align:left;padding:15px;border-radius:8px}
+section.bunks .floorPlan button.own{background:#f3c174;color:#172331}
+section.bunks .floorPlan small{display:block;font-weight:500;font-size:12px;margin-top:5px}
+section.bunks .floorPlan button:disabled{opacity:.65}
+section.bunks strong{font:650 19px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+section.bunks .floorPlan small{letter-spacing:.2px}
+section.bunks .own small{color:#263444}
