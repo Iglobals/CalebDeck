@@ -325,3 +325,15 @@ section.bunks .floorPlan button:disabled{opacity:.65}
 section.bunks strong{font:650 19px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
 section.bunks .floorPlan small{letter-spacing:.2px}
 section.bunks .own small{color:#263444}
+
+dialog:has(.decor){margin:auto auto 0;width:min(100vw,430px);max-width:100vw;max-height:48dvh;border-radius:22px 22px 0 0;padding:18px 21px max(18px,env(safe-area-inset-bottom));background:#101e24}
+dialog:has(.decor)::backdrop{background:transparent}
+dialog:has(.decor) h2{margin:0 0 14px}
+.decor p{display:flex;justify-content:space-between;color:#bccbce;font-size:13px;margin:13px 0 7px}
+.decor p span{color:#ffe1af}
+.decor>div{display:flex;gap:8px}
+.decor>div button{flex:1;margin:0;min-width:0;height:42px;padding:0;font-size:13px}
+.decor>div:first-of-type button{border-radius:10px}
+.decor button[aria-pressed=true]{outline:2px solid #ffdaa0;outline-offset:1px;color:#ffdda4}
+.decor>div:first-of-type button[aria-pressed=true]::after{content:'✓';color:white;font-size:20px}
+.decor .saveDecor{margin:17px 0 0;background:#ffcf89;color:#16252d;width:100%;font-weight:650}

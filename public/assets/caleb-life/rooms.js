@@ -1,5 +1,7 @@
 import {point,facing} from './world.js'
 
+export const fabrics=[['Indigo','#3556a0'],['Rust','#c35736'],['Pine','#207364'],['Ochre','#d49b33'],['Plum','#87446b'],['Slate','#4a5a69']]
+
 // Build in doorway coordinates. Batch solid pieces by primitive per room.
 export function interior(i){
  const T=THREE, root=new T.Group(),origin=point(i,0,0)
@@ -127,7 +129,55 @@ export function interior(i){
   sign('AYO',0,.8,5.192,1.23,.32,'#472516')
  }else if(i===2){
   const number=sign('DAVID   /   204',0,3.68,10.78,4.3,.9,'#223c4a')
-  root.userData.hall=(flat,lit)=>{
+  const blankets=[]
+  const accessories=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),128)
+  accessories.frustumCulled=false
+  root.add(accessories)
+  function decorate(styles){
+   const fabric=root.children.find(mesh=>mesh.isInstancedMesh&&mesh!==accessories)
+   accessories.count=0
+   for(let bed=0;bed<4;bed++){
+    const code=styles[bed],s=bed%2?1:-1,z=bed<2?4:8.5
+    const color=code==null?blankets[bed].color:fabrics[code%6][1]
+    fabric.setColorAt(blankets[bed].index,new T.Color(color))
+    const prop=(c,x,y,v,w,h,d)=>{
+     const n=accessories.count++
+     const matrix=new T.Matrix4().makeScale(w,h,d)
+     matrix.setPosition(s*(4.8+x),y,-z-v)
+     accessories.setMatrixAt(n,matrix)
+     accessories.setColorAt(n,new T.Color(c))
+    }
+    // Woven border and turned-down edge on each duvet.
+    prop(color,0,.78,-.42,2.02,.24,2.04)
+    for(const v of [-1.17,-1.08,.18])prop(ivory,0,.79,v,2.03,.25,.033)
+    prop(brass,0,.79,-1.01,2.03,.25,.03)
+    const item=Math.floor(code/6)
+    if(!item)continue
+    prop(oak,.77,1.29,.65,.49,.065,1.42)
+    prop(edge,.97,1.17,.65,.08,.22,1.38)
+    if(item===1){
+     for(let j=0;j<5;j++){
+      const h=.34+(j%3)*.06
+      prop([clay,fern,brass,ink,ivory][j],.76,1.32+h/2,.25+j*.14,.33,h,.13)
+      prop(brass,.59,1.41,.25+j*.14,.02,.03,.12)
+     }
+    }else if(item===2){
+     prop(clay,.76,1.46,.66,.32,.27,.33)
+     prop(ivory,.76,1.56,.66,.34,.04,.35)
+     for(let j=-2;j<=2;j++)prop(j%2?0x70af57:fern,.76,1.69,.66+j*.09,.15,.47-.11*Math.abs(j),.087)
+    }else{
+     prop(ink,.76,1.36,.65,.33,.09,.42)
+     prop(brass,.76,1.58,.65,.052,.49,.052)
+     prop(0xffcd75,.76,1.86,.65,.4,.28,.48)
+     prop(ivory,.76,1.74,.65,.41,.035,.49)
+    }
+   }
+   fabric.instanceColor.needsUpdate=true
+   accessories.instanceMatrix.needsUpdate=true
+   accessories.instanceColor.needsUpdate=true
+  }
+  root.userData.hall=(flat,lit,styles)=>{
+   decorate(styles)
    number('DAVID   /   '+(204+flat))
    for(const mesh of root.children)if(mesh.isInstancedMesh)mesh.material.color.set(lit?0xffffff:0x8490ad)
   }
@@ -147,7 +197,9 @@ export function interior(i){
     for(const level of [.52,2.42]){
      b(edge,u,level,z,2.06,.18,3.12)
      b(ivory,u,level+.19,z,1.94,.23,3)
-     b(z===4?(s===1?0x296466:0xbe6144):0x475c90,u,level+.329,z-.42,1.96,.1,2.04)
+     const fabric=z===4?(s===1?0x296466:0xbe6144):0x475c90
+     if(level===.52)blankets[bed]={index:pieces[0].length,color:fabric}
+     b(fabric,u,level+.329,z-.42,1.96,.1,2.04)
      b(0xe6d7b7,u,level+.39,z+.39,1.97,.04,.18)
      b(0xfffaf1,u,level+.458,z+1,1.5,.24,.63)
     }

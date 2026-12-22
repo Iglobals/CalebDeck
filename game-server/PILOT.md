@@ -69,3 +69,11 @@ From Campus, walk to each of the five destinations and check that manual movemen
 This supersedes the shared room behaviour above. Ship game-server/hall.js with the service and the matching game, rooms, social, routes and style assets. Each campus instance has rooms 204 through 210 with four usable lower bunks per room. The server assigns a free bunk on join and releases it on disconnect. From inside David Hall, use My room to switch to a vacant bunk, change shared lighting or open room chat.
 
 Test with three clients in one campus. Have two race for the same vacant bunk in another room. Confirm only one moves, that the other two can still chat locally, and that the winner no longer receives either area or nearby messages from their old room. Exit the building, return and verify the reservation. Disconnect and check the bunk becomes available. The campus roster, movement snapshots and assignments remain campus-wide. These rooms are social spaces with open registration, not private accommodation. Direct messages still follow the existing friend rules.
+
+## Bunk decor
+
+Deploy the updated hall.js and static game assets together. Inside David Hall, choose My room → Decorate my bunk. Changes preview locally until saved. Six fabrics and four shelf settings are cosmetic. The server accepts only codes 0–23 and applies a choice to the sender's current bunk.
+
+A browser remembers a preferred bunk and decoration in local storage. This preference is shared by accounts using the same browser profile and origin. It grants no ownership. Each reconnect requests the saved bed once. If occupied, the new assignment keeps the decor. Clearing browser storage removes the preference. Disconnect releases the bunk. No account records, purchases or Firestore writes are involved.
+
+Verify with two guests that previews remain local, a saved design appears for the roommate and changing bunks clears the previous design. Reload while another guest occupies the preferred bunk to check fallback.

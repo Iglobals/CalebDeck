@@ -1,4 +1,4 @@
-import {interior} from './rooms.js'
+import {interior,fabrics} from './rooms.js'
 import {inside,point,facing} from './world.js'
 import {ayoTable} from './ayo-ui.js'
 import {social} from './social.js'
@@ -224,8 +224,77 @@ let hall,viewFlat,hasRoommates=false
 const flatOf=player=>hall?Math.floor(hall.beds.indexOf(player)/4):0
 const myRoom=()=>204+flatOf(id)
 const letter=()=> 'ABCD'[hall.beds.indexOf(id)%4]
+let draftStyle=null,bedFrame=""
+const storageKey='calebLife.davidHall.v1'
+function rememberBed(){
+ const bed=hall.beds.indexOf(id)
+ if(bed<0||!hall.styles)return false
+ try{
+   localStorage.setItem(storageKey,JSON.stringify({bed,style:hall.styles[bed]}))
+   return true
+ }catch{return false}
+}
+function restoreBed(){
+ try{
+   const saved=JSON.parse(localStorage.getItem(storageKey))
+   if(saved)send({hall:{restore:true,bed:saved.bed,style:saved.style}})
+ }catch{}
+}
 function updateHall(){
- if(hall)rooms.get(2)?.userData.hall(flatOf(id),hall.lights[flatOf(id)])
+ bedFrame=""
+ if(!hall)return
+ const flat=flatOf(id)
+ const styles=hall.styles?.slice(flat*4,flat*4+4)??[]
+ if(draftStyle!==null)styles[hall.beds.indexOf(id)%4]=draftStyle
+ rooms.get(2)?.userData.hall(flat,hall.lights[flat],styles)
+}
+function editBunk(){
+ const bed=hall.beds.indexOf(id)
+ draftStyle=hall.styles[bed]??[1,2,0,0][bed%4]
+ menu('Bunk '+letter()+'   /   '+myRoom())
+ panel.className='decor'
+ panel.innerHTML='<p>Duvet <span></span></p><div></div><p>Bedside shelf</p><div></div>'
+ const [colors,props]=panel.querySelectorAll('div')
+ function preview(code){
+   draftStyle=code
+   panel.querySelector('span').textContent=fabrics[code%6][0]
+   for(const [group,selected] of [[colors,code%6],[props,Math.floor(code/6)]]){
+     Array.from(group.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+   }
+   updateHall()
+ }
+ fabrics.forEach(([name,color],i)=>{
+   const swatch=button('',()=>preview(draftStyle-draftStyle%6+i),colors)
+   swatch.style.background=color
+   swatch.setAttribute('aria-label',name)
+ })
+ ;['None','Books','Plant','Lamp'].forEach((name,i)=>button(name,()=>preview(draftStyle%6+i*6),props))
+ button('Save decor',()=>{
+   if(ws?.readyState!==1||!hall)return toast('Reconnecting. Try again shortly.')
+   send({hall:{style:draftStyle}})
+   dialog.close()
+ }).className='saveDecor'
+ preview(draftStyle)
+}
+function focusBed(){
+ // This camera excludes moving avatars. Only redraw on layout or room changes.
+ const key=[innerWidth,innerHeight,dialog.offsetHeight,draftStyle].join()
+ if(key===bedFrame)return
+ bedFrame=key
+ const bed=hall.beds.indexOf(id)%4
+ const side=bed%2?1:-1,depth=bed<2?4:8.5
+ const dist=Math.max(3,3.45/camera.aspect*.59)
+ const pos=point(2,side*(4.8-dist),depth-.44)
+ const target=point(2,side*4.8,depth)
+ camera.position.set(pos.x,1.99,pos.z)
+ camera.lookAt(target.x,1.31,target.z)
+ const offset=Math.round(dialog.offsetHeight*.48)
+ camera.setViewOffset(innerWidth,innerHeight,0,offset,innerWidth,innerHeight)
+ const actors=[...players.values(),...classmates].filter(o=>o.body.visible)
+ actors.forEach(o=>o.body.visible=false)
+ r.render(scene,camera)
+ actors.forEach(o=>o.body.visible=true)
+ camera.clearViewOffset()
 }
 function roomMenu(flat=flatOf(id)){
  viewFlat=flat
@@ -261,6 +330,7 @@ function roomMenu(flat=flatOf(id)){
  }
  if(flat!==flatOf(id))button('Back to my room',()=>roomMenu())
  else{
+   if(hall.styles)button('Decorate my bunk',editBunk)
    button(hall.lights[flat]?'Dim lights':'Turn lights up',()=>{send({hall:'light'});dialog.close()})
    button('Room chat',chat)
    if(onBed())button('Rest · My day',day)
@@ -362,8 +432,13 @@ window.addEventListener('message',event=>{
    if(m.ayo.closed)walking=null
    return
  }
+ if(m.decorSaved){toast(rememberBed()?'Decor saved on this device':'Decor applied for this session');return}
  if(m.hall){
+   const first=!hall
+   const previous=hall?.beds.indexOf(id)
    hall=m.hall
+   if(first&&hall.styles)restoreBed()
+   if(!first&&previous!==hall.beds.indexOf(id)&&indoors===2)rememberBed()
    const start=flatOf(id)*4
    hasRoommates=hall.beds.slice(start,start+4).some(guest=>guest&&guest!==id)
    updateHall()
@@ -377,7 +452,7 @@ window.addEventListener('message',event=>{
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
    return
  }
- if(m.id){hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.id){if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -411,6 +486,9 @@ function menu(name){
 }
 function button(text,fn,parent=panel){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 $('close').onclick=()=>dialog.close()
+dialog.addEventListener('close',()=>{
+ if(draftStyle!==null){draftStyle=null;updateHall()}
+})
 function walk(index){
  if(!compatible){toast('Room update required. Reconnect to enter.');return}
  atlas.cancel()
@@ -575,6 +653,7 @@ function draw(ms){
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
  camera.lookAt(x-s*3,1.7-3*pitch+(intro?.53:.56),z-c*3)
  }
+ if(room===2&&draftStyle!==null&&dialog.open&&panel.classList.contains('decor'))return focusBed()
  const frame=[room,innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
  if(!moving&&frame===lastFrame&&ms-prevTime<(mobile?65:42)&&![...players.values()].some(o=>o.p.move||o.p.emote))return
  lastFrame=frame;prevTime=ms;r.render(scene,camera)
