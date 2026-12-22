@@ -17,6 +17,7 @@ export function attachFriends(client,room,send) {
     const previous=client.links.get(peer)
     const other=peer.links.get(client)
     function change(a,b) {
+      if(a!=='friends' && client.match?.seats.includes(peer)) client.leaveAyo()
       client.links.set(peer,a)
       peer.links.set(client,b)
       send(client,{contact:peer.p.id,state:a})

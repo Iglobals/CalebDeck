@@ -1,3 +1,4 @@
+import {ayoTable} from './ayo-ui.js'
 import {social} from './social.js'
 import {campus} from './campus.js'
 import {challenge} from './rush.js'
@@ -132,6 +133,14 @@ function building(x,z,a,name,w,floors){
 }
 building(0,-26,0,'Caleb University',20,3)
 for(let i=1;i<=4;i++){let s=i%2?-1:1;building(s*15,i<3?-11:5,-s*pi/2,places[i][0],14,i===3?1:2)}
+// The board sits on the cafeteria terrace beside the approach.
+box(0x723c25,-14.25,.86,7.67,1.02,.14,2.02)
+for(const x of [-14.63,-13.87])for(const z of [6.9,8.44])pole(0x56301f,x,.416,z,.13,.832,.13)
+for(const x of [-14.46,-14.04])for(let k=0;k<6;k++){
+ pole(0x371c17,x,.94,6.93+k*.29,.246,.029,.246)
+ for(const offset of [-.046,.046])ball(0xffcf79,x+offset,.97,6.93+k*.29,.061,.061,.061)
+}
+label('AYO',-14.86,1.65,7.67,1.65,.53,pi/2)
 let seed=7
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
 // Curved palm blades replace dozens of overlapping solids per tree.
@@ -256,10 +265,11 @@ window.addEventListener('message',event=>{
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
- ws.onclose=e=>{if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
+ ws.onclose=e=>{ayo.reset(false);if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
- if(m.id){socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.ayo){ayo.receive(m.ayo);return}
+ if(m.id){ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -419,6 +429,7 @@ function day(){
  energy=Math.min(100,energy-cost[i]);points+=gain[i];hour++;day()
  })
  }
+ if(near&&area===3&&!$('ayo').hidden)button('Play Ayo',ayo.open)
  button('Campus map',travel)
 }
 $('day').onclick=day
@@ -438,3 +449,6 @@ const socialUI=social({
   send,connected:()=>ws?.readyState===1,toast
 })
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
+
+const ayo=ayoTable({menu,button,panel,dialog,send,toast,
+  friends:socialUI.friendIds,locate:i=>atlas.open(i)})

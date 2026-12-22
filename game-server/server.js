@@ -1,3 +1,4 @@
+import {attachAyo} from './ayo.js'
 import {attachFriends} from './friends.js'
 import {relay} from './chat.js'
 import {getFirestore} from 'firebase-admin/firestore'
@@ -63,7 +64,8 @@ function join(c){
  const p=c.p={id:++id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0,0],move:false,emote:''}
 
  const contact=attachFriends(c,instance,send)
- send(c,{id,nearbyChat:true,roomFriends:true})
+ const ayo=attachAyo(c,instance,send)
+ send(c,{id,nearbyChat:true,roomFriends:true,ayoReady:true})
  let start=0,count=0,jump=0
  c.on('message',b=>{
  if(b.length>512)return c.close(1009)
@@ -72,6 +74,7 @@ function join(c){
  if(++count>45)return c.close(1008)
  let m;try{m=JSON.parse(b)}catch{return}
  if(!m||typeof m!=='object')return
+ if(m.ayo!==undefined)return ayo(m,now)
  if(m.action!==undefined)return contact(m,now)
  const {x,z,look,go,chat,emote}=m
  if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1&&Math.abs(z)<=1)c.input={x,z,time:now,run:m.run===true}

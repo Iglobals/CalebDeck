@@ -49,3 +49,11 @@ Deploy friends.js alongside chat.js and server.js before the client. The roomFri
 Accepted friends can message each other and invite each other to a location in the current room. The server routes DMs to the pair and computes the sender's location for each invite. The recipient chooses whether to travel. Messages pass through the room server and are not end-to-end encrypted. Messages, relationships and blocks are temporary. Reconnecting clears them. Durable account blocks, reporting and moderation are required before broad rollout.
 
 Test with three connections. Check both directions of consent, invite from a second location, verify the third client receives no private packets, then block and verify public filtering and disconnect cleanup.
+
+## Ayo at New Cafeteria
+
+Deploy game-server/ayo.js with the room service and public/assets/caleb-life/ayo-ui.js with the game. The welcome flag ayoReady enables the table. Open Ayo directly or travel to New Cafeteria and select Play Ayo from the activity menu. The board uses the Oware Abapa variant, including mandatory feeding and no capture when sweeping a row. A repeated position or 240 moves settles remaining seeds to the players on whose sides they lie. Score 25 to win, or 24 each to draw.
+
+Choose solo practice or invite a confirmed friend in the same room. The inviter takes the first turn. Invitations last 30 seconds, with a ten-second cooldown between sends. Closing the panel preserves the table. Each turn expires after two minutes. Leaving, disconnecting, blocking or removing the other player closes the table. Only completed games appear in recent results, up to five per connection. No currency, account ranking or permanent history is involved.
+
+Check in staging with two connected friends and a bystander. Verify that only the invited player can accept, both players see their own row at the bottom, legal moves change after a turn, the bystander receives no table state, and leaving frees both players for another game.

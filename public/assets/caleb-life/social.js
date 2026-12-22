@@ -238,5 +238,6 @@ export function social({players,self,panel,dialog,menu,button,locate,send,connec
     if(active('roster')) roster()
     if(active('thread')) renderChat(false)
   }
-  return {people,chat,receive,contact,reset,update}
+  const friendIds=()=>Array.from(links.keys()).filter(id=>links.get(id)==='friends')
+  return {people,chat,receive,contact,reset,update,friendIds}
 }

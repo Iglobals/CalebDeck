@@ -169,3 +169,33 @@ dialog:has(.social) h2{margin-bottom:18px}
 #studio #motion{min-width:62px;font-size:13px;background:#152950;color:white}
 #studio #motion[aria-pressed=true]{background:#ffcf4d;color:#142242}
 @media(max-height:590px) and (max-width:560px){#rotate{flex-wrap:wrap;width:130px;justify-content:center}#rotate button:nth-child(2){min-width:58px}}
+
+/* Ayo table */
+#ayo{position:fixed;top:158px;right:2.2%;padding:11px 17px;color:#ffdf93;background:linear-gradient(#78402b,#462014);border:2px solid #ffcf74}
+@media(max-width:720px){#ayo{top:200px;left:2.2%;right:auto;font-size:13px}}
+@media(max-height:540px){#ayo{top:76px;left:139px;right:auto;font-size:12px}}
+dialog:has(.ayoPanel){width:min(480px,97vw);padding:16px;max-height:95dvh;background:linear-gradient(150deg,#1a4041,#0d222d 73%);border-color:#edba6c88}
+.ayoPanel{grid-template-columns:minmax(0,1fr);gap:12px}
+.ayoPanel button{border-radius:13px;background:#254848;font-weight:750}
+.ayoPanel .ayoGold{background:#ffd372;color:#362013}
+.ayoCover,.ayoBoard{border-radius:18px;background:repeating-linear-gradient(174deg,#3211050a 0 2px,transparent 3px 8px),linear-gradient(125deg,#ae653e,#64301e 60%,#914b29);border:2px solid #dfa568;box-shadow:0 5px #482011,inset 0 0 0 3px #582b1b}
+.ayoCover{padding:20px;margin-bottom:6px}
+.ayoCover div{font:bold 35px Georgia;color:#fff0ce;margin:4px 0}
+.ayoCover span,.ayoHint,.ayoRules{font-size:13px;line-height:1.55;color:#e5ede7}
+.ayoRules summary{cursor:pointer;color:#ffda91;padding:6px 0}
+.ayoScores{display:flex;gap:8px}
+.ayoScores>div{flex:1;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#071c25;border-radius:12px;border:1px solid transparent}
+.ayoScores .current{border-color:#68e1ba;color:#96f6dc}
+.ayoScores strong{font:800 24px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+.ayoStatus{text-align:center;color:#ffdf93;font-weight:800;font-size:15px}
+.ayoBoard{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:14px 7px;gap:15px 2px;margin-bottom:4px}
+.ayoBoard button{display:grid;justify-items:center;gap:3px;border:none;background:none;padding:3px 0;min-width:0}
+.ayoBoard button:disabled{cursor:default;background:none;color:white}
+.ayoBoard button:not(:disabled){background:#f6c35a;color:#381c12}
+.ayoBoard .dropping:disabled{background:#58d6b0}
+.ayoBoard .taken .cup{outline:2px solid #81ffcd}
+.cup{position:relative;width:93%;aspect-ratio:1;border-radius:50%;box-shadow:inset 1px 4px 6px #210b07,0 2px #f9bf7966;background:radial-gradient(ellipse at 50% 85%,#834129,#3c1408)}
+.seed{position:absolute;translate:-50% -50%;height:26%;width:21%;border-radius:58% 43% 58% 41%;box-shadow:0 1px 2px #271109;background:radial-gradient(ellipse at 32% 24%,#fffdee,#ffc476 64%,#bb723c)}
+.seedCount{font-size:14px;font-weight:850}
+.ayoPanel .ayoLeave{font-size:13px;background:none}
+@media(max-height:540px){.ayoPanel{gap:5px}.ayoBoard{padding:7px;gap:4px;width:min(100%,340px);justify-self:center}dialog:has(.ayoPanel) h2{margin-bottom:12px}}
