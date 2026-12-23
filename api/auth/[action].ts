@@ -4,6 +4,19 @@ import crypto from 'crypto';
 import { adminDb, ensureFirebaseAdmin } from '../../server/firebase-admin.js';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyAdmin } from '../../server/verify-admin.js';
+import {
+    ADMIN_ACTIVITY_LOGS_COLLECTION,
+    ADMIN_ALLOWLIST_COLLECTION,
+    type AdminActivityCategory,
+    getBootstrapAdminEmails,
+    getRequestMeta,
+    isEmailAllowedForAdmin,
+    isValidAdminEmail,
+    normalizeAdminEmail,
+    recordAdminActivity,
+    syncBootstrapAllowlistDocs,
+} from '../../server/admin-access.js';
 
 // ─── Shared Utilities ───────────────────────────────────────────────
 
@@ -338,15 +351,416 @@ async function handleLogout(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ success: true });
 }
 
+// ─── ADMIN GOOGLE AUTH, ALLOWLIST & AUDIT LOG Handlers ──────────────
+
+const ALLOWED_CLIENT_LOG_CATEGORIES = new Set<AdminActivityCategory>([
+    'SETTINGS',
+    'CATALOG',
+    'ORDERS',
+    'BUSINESS_MODEL',
+    'SYSTEM',
+]);
+
+async function handleAdminGoogleVerify(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const idToken = authHeader.slice('Bearer '.length).trim();
+    ensureFirebaseAdmin();
+    const auth = getAuth();
+    const db = adminDb();
+    const reqMeta = getRequestMeta(req);
+
+    let decoded;
+    try {
+        decoded = await auth.verifyIdToken(idToken, true);
+    } catch {
+        return res.status(401).json({ error: 'Invalid or expired Google session. Please sign in again.' });
+    }
+
+    const provider = String(decoded.firebase?.sign_in_provider || '');
+    const email = normalizeAdminEmail(decoded.email);
+    const displayName = String(decoded.name || email.split('@')[0] || 'Admin').trim();
+
+    if (provider !== 'google.com' || !email || decoded.email_verified !== true) {
+        await recordAdminActivity(db, {
+            actorUid: decoded.uid,
+            actorEmail: email || 'unknown',
+            actorName: displayName,
+            action: 'ADMIN_LOGIN_DENIED',
+            category: 'AUTH',
+            summary: `Rejected non-Google or unverified admin sign-in attempt (${provider || 'unknown provider'}).`,
+            target: email || decoded.uid,
+            metadata: { provider, emailVerified: decoded.email_verified === true },
+            ...reqMeta,
+        });
+        return res.status(403).json({
+            error: 'Access denied. Only verified Google accounts on the admin allowlist can sign in.',
+        });
+    }
+
+    const allowCheck = await isEmailAllowedForAdmin(db, email);
+
+    if (!allowCheck.allowed) {
+        // Ensure a denied or revoked account never retains stale ADMIN privileges
+        const userRef = db.collection('users').doc(decoded.uid);
+        const userSnap = await userRef.get();
+        if (userSnap.exists && String(userSnap.data()?.role || '').toUpperCase() === 'ADMIN') {
+            await userRef.set(
+                { role: 'STUDENT', updatedAt: FieldValue.serverTimestamp() },
+                { merge: true }
+            );
+        }
+
+        await recordAdminActivity(db, {
+            actorUid: decoded.uid,
+            actorEmail: email,
+            actorName: displayName,
+            action: 'ADMIN_LOGIN_DENIED',
+            category: 'AUTH',
+            summary: `Unauthorized Google account (${email}) attempted to sign into Admin Console.`,
+            target: email,
+            ...reqMeta,
+        });
+
+        return res.status(403).json({
+            error: 'Access denied. This Google account is not authorized for CalebDeck Admin.',
+        });
+    }
+
+    if (allowCheck.isBootstrap) {
+        await syncBootstrapAllowlistDocs(db);
+    }
+
+    const nowIso = new Date().toISOString();
+
+    await Promise.all([
+        db.collection('users').doc(decoded.uid).set(
+            {
+                uid: decoded.uid,
+                email,
+                fullName: displayName,
+                displayName,
+                photoURL: decoded.picture || null,
+                role: 'ADMIN',
+                authProvider: 'google.com',
+                lastAdminLoginAt: nowIso,
+                updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+        ),
+        db.collection(ADMIN_ALLOWLIST_COLLECTION).doc(email).set(
+            {
+                email,
+                status: 'ACTIVE',
+                uid: decoded.uid,
+                displayName,
+                photoURL: decoded.picture || null,
+                lastLoginAt: nowIso,
+                updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+        ),
+    ]);
+
+    await recordAdminActivity(db, {
+        actorUid: decoded.uid,
+        actorEmail: email,
+        actorName: displayName,
+        action: 'ADMIN_LOGIN_SUCCESS',
+        category: 'AUTH',
+        summary: `${displayName} (${email}) signed into Admin Console with Google.`,
+        target: email,
+        metadata: { isBootstrap: allowCheck.isBootstrap },
+        ...reqMeta,
+    });
+
+    return res.status(200).json({
+        authorized: true,
+        uid: decoded.uid,
+        email,
+        name: displayName,
+        isBootstrap: allowCheck.isBootstrap,
+    });
+}
+
+async function handleAdminAllowlistList(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST' && req.method !== 'GET') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const admin = await verifyAdmin(req);
+    if (!admin) {
+        return res.status(403).json({ error: 'Unauthorized: Admin access required' });
+    }
+
+    const db = adminDb();
+    await syncBootstrapAllowlistDocs(db);
+
+    const bootstrapSet = getBootstrapAdminEmails();
+    const snap = await db.collection(ADMIN_ALLOWLIST_COLLECTION).get();
+
+    const admins = snap.docs
+        .map((doc) => {
+            const d = doc.data() || {};
+            const email = normalizeAdminEmail(d.email || doc.id);
+            const isBootstrap = bootstrapSet.has(email);
+            return {
+                email,
+                status: String(d.status || 'ACTIVE').toUpperCase() === 'REVOKED' && !isBootstrap ? 'REVOKED' : 'ACTIVE',
+                label: d.label || (isBootstrap ? 'Founder / Primary Admin' : 'Admin'),
+                isBootstrap,
+                displayName: d.displayName || null,
+                addedByEmail: d.addedByEmail || null,
+                addedByName: d.addedByName || null,
+                addedAt: d.addedAt || null,
+                lastLoginAt: d.lastLoginAt || null,
+                revokedByEmail: d.revokedByEmail || null,
+                revokedAt: d.revokedAt || null,
+            };
+        })
+        .sort((a, b) => {
+            if (a.status !== b.status) return a.status === 'ACTIVE' ? -1 : 1;
+            if (a.isBootstrap !== b.isBootstrap) return a.isBootstrap ? -1 : 1;
+            return a.email.localeCompare(b.email);
+        });
+
+    return res.status(200).json({ admins });
+}
+
+async function handleAdminAllowlistAdd(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const admin = await verifyAdmin(req);
+    if (!admin) {
+        return res.status(403).json({ error: 'Unauthorized: Admin access required' });
+    }
+
+    const targetEmail = normalizeAdminEmail(req.body?.email);
+    const label = String(req.body?.label || 'Admin').trim().slice(0, 60) || 'Admin';
+
+    if (!isValidAdminEmail(targetEmail)) {
+        return res.status(400).json({ error: 'Please enter a valid Google email address.' });
+    }
+
+    const db = adminDb();
+    const ref = db.collection(ADMIN_ALLOWLIST_COLLECTION).doc(targetEmail);
+    const existing = await ref.get();
+    if (existing.exists && String(existing.data()?.status || '').toUpperCase() === 'ACTIVE') {
+        return res.status(409).json({ error: 'This email is already on the active admin allowlist.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const reqMeta = getRequestMeta(req);
+
+    await ref.set(
+        {
+            email: targetEmail,
+            status: 'ACTIVE',
+            label,
+            source: 'ADMIN_CONSOLE',
+            addedByUid: admin.uid,
+            addedByEmail: admin.email,
+            addedByName: admin.name || admin.email,
+            addedAt: nowIso,
+            revokedByUid: FieldValue.delete(),
+            revokedByEmail: FieldValue.delete(),
+            revokedAt: FieldValue.delete(),
+            updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+    );
+
+    await recordAdminActivity(db, {
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        actorName: admin.name || admin.email,
+        action: 'ADMIN_ALLOWLIST_ADDED',
+        category: 'ALLOWLIST',
+        summary: `${admin.name || admin.email} added ${targetEmail} (${label}) to the Admin Allowlist.`,
+        target: targetEmail,
+        metadata: { label },
+        ...reqMeta,
+    });
+
+    return res.status(200).json({ success: true, email: targetEmail, label, addedAt: nowIso });
+}
+
+async function handleAdminAllowlistRemove(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const admin = await verifyAdmin(req);
+    if (!admin) {
+        return res.status(403).json({ error: 'Unauthorized: Admin access required' });
+    }
+
+    const targetEmail = normalizeAdminEmail(req.body?.email);
+    if (!isValidAdminEmail(targetEmail)) {
+        return res.status(400).json({ error: 'Invalid email address.' });
+    }
+
+    if (getBootstrapAdminEmails().has(targetEmail)) {
+        return res.status(400).json({
+            error: 'Protected founder accounts configured via server environment cannot be removed here.',
+        });
+    }
+
+    if (targetEmail === admin.email) {
+        return res.status(400).json({ error: 'You cannot revoke your own active admin access.' });
+    }
+
+    const db = adminDb();
+    ensureFirebaseAdmin();
+    const auth = getAuth();
+    const nowIso = new Date().toISOString();
+    const reqMeta = getRequestMeta(req);
+
+    await db.collection(ADMIN_ALLOWLIST_COLLECTION).doc(targetEmail).set(
+        {
+            email: targetEmail,
+            status: 'REVOKED',
+            revokedByUid: admin.uid,
+            revokedByEmail: admin.email,
+            revokedByName: admin.name || admin.email,
+            revokedAt: nowIso,
+            updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+    );
+
+    // Immediately downgrade Firestore role and revoke refresh tokens for this email
+    const matchingUsers = await db.collection('users').where('email', '==', targetEmail).get();
+    await Promise.all(
+        matchingUsers.docs.map(async (uDoc) => {
+            await uDoc.ref.set(
+                { role: 'STUDENT', updatedAt: FieldValue.serverTimestamp() },
+                { merge: true }
+            );
+            try {
+                await auth.revokeRefreshTokens(uDoc.id);
+            } catch {
+                // Ignore if Firebase Auth user doesn't exist
+            }
+        })
+    );
+
+    await recordAdminActivity(db, {
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        actorName: admin.name || admin.email,
+        action: 'ADMIN_ALLOWLIST_REMOVED',
+        category: 'ALLOWLIST',
+        summary: `${admin.name || admin.email} revoked Admin access for ${targetEmail}.`,
+        target: targetEmail,
+        metadata: { revokedUserDocs: matchingUsers.size },
+        ...reqMeta,
+    });
+
+    return res.status(200).json({ success: true, email: targetEmail, revokedAt: nowIso });
+}
+
+async function handleAdminActivityLogs(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST' && req.method !== 'GET') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const admin = await verifyAdmin(req);
+    if (!admin) {
+        return res.status(403).json({ error: 'Unauthorized: Admin access required' });
+    }
+
+    const db = adminDb();
+    const rawLimit = Number(req.body?.limit || req.query.limit || 100);
+    const limitCount = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 100, 10), 200);
+
+    const snap = await db
+        .collection(ADMIN_ACTIVITY_LOGS_COLLECTION)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount)
+        .get();
+
+    const entries = snap.docs.map((doc) => {
+        const d = doc.data() || {};
+        return {
+            id: doc.id,
+            actorUid: d.actorUid || null,
+            actorEmail: d.actorEmail || 'unknown',
+            actorName: d.actorName || null,
+            action: d.action || 'ADMIN_ACTION',
+            category: d.category || 'SYSTEM',
+            summary: d.summary || '',
+            target: d.target || null,
+            metadata: d.metadata || {},
+            createdAt: d.createdAt || null,
+        };
+    });
+
+    return res.status(200).json({ entries });
+}
+
+async function handleAdminActivityRecord(req: VercelRequest, res: VercelResponse) {
+    if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
+
+    const admin = await verifyAdmin(req);
+    if (!admin) {
+        return res.status(403).json({ error: 'Unauthorized: Admin access required' });
+    }
+
+    const action = String(req.body?.action || '').trim();
+    const summary = String(req.body?.summary || '').trim();
+    const rawCategory = String(req.body?.category || 'SETTINGS').trim().toUpperCase() as AdminActivityCategory;
+    const category: AdminActivityCategory = ALLOWED_CLIENT_LOG_CATEGORIES.has(rawCategory)
+        ? rawCategory
+        : 'SETTINGS';
+
+    if (!action || !summary) {
+        return res.status(400).json({ error: 'action and summary are required' });
+    }
+
+    const db = adminDb();
+    const reqMeta = getRequestMeta(req);
+    const id = await recordAdminActivity(db, {
+        actorUid: admin.uid,
+        actorEmail: admin.email,
+        actorName: admin.name || admin.email,
+        action,
+        category,
+        summary,
+        target: req.body?.target ? String(req.body.target) : null,
+        metadata: typeof req.body?.metadata === 'object' && req.body.metadata !== null ? req.body.metadata : {},
+        ...reqMeta,
+    });
+
+    return res.status(200).json({ success: true, id });
+}
+
 // ─── Router ─────────────────────────────────────────────────────────
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-    const action = req.query.action;
+    const action = Array.isArray(req.query.action) ? req.query.action[0] : req.query.action;
 
     try {
         if (action === 'login') return await handleLogin(req, res);
         if (action === 'callback') return await handleCallback(req, res);
         if (action === 'logout') return await handleLogout(req, res);
+        if (action === 'admin-google-verify') return await handleAdminGoogleVerify(req, res);
+        if (action === 'admin-allowlist-list') return await handleAdminAllowlistList(req, res);
+        if (action === 'admin-allowlist-add') return await handleAdminAllowlistAdd(req, res);
+        if (action === 'admin-allowlist-remove') return await handleAdminAllowlistRemove(req, res);
+        if (action === 'admin-activity-logs') return await handleAdminActivityLogs(req, res);
+        if (action === 'admin-activity-record') return await handleAdminActivityRecord(req, res);
 
         return res.status(404).json({ error: 'Auth route not found', action });
     } catch (err: any) {

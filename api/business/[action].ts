@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import axios from 'axios';
 import { adminDb } from '../../server/firebase-admin.js';
 import { verifyAdmin } from '../../server/verify-admin.js';
+import { getRequestMeta, recordAdminActivity } from '../../server/admin-access.js';
 import {
   addCalendarMonths,
   describeCommercialMode,
@@ -160,6 +161,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
 
       await batch.commit();
+
+      await recordAdminActivity(db, {
+        actorUid: adminUser.uid,
+        actorEmail: adminUser.email || 'admin',
+        actorName: adminUser.name || adminUser.email || 'Admin',
+        action: 'BUSINESS_CONFIG_UPDATED',
+        category: 'BUSINESS_MODEL',
+        summary: `Updated CalebDeck Business model (${prevMode} → ${nextMode}): ${changes.join(' · ')}`,
+        target: 'settings/platform',
+        metadata: { previousMode: prevMode, nextMode, changes },
+        ...getRequestMeta(req),
+      }).catch(() => {});
 
       return res.status(200).json({
         success: true,
