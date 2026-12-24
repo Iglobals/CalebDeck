@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Logo } from '../../components/design-system/Logo';
 import { Card } from '../../components/design-system/Card';
 import { ShieldCheck, ArrowLeft, Loader2, ShieldAlert, Lock } from 'lucide-react';
@@ -16,48 +16,72 @@ import { useAuth } from '../../../context/AuthContext';
 import { verifyAdminGoogleSession } from '../../../services/adminAuth';
 import { trackAdminLoginAttempt } from '../../../services/analytics';
 import { BRAND_CONFIG } from '../../../config/brand';
+import { isAdminLoginReady } from '../../../services/adminLoginState';
 
 export default function AdminLogin() {
   const [loading, setLoading] = useState(false);
   const [checkingRedirect, setCheckingRedirect] = useState(true);
   const [error, setError] = useState('');
+  const [verifiedUid, setVerifiedUid] = useState<string | null>(null);
+  const attemptedUid = useRef<string | null>(null);
   const navigate = useNavigate();
   const { studentTheme } = useTheme();
   const { user } = useAuth();
   const isDark = studentTheme === 'dark';
 
   const verifyCurrentGoogleUser = useCallback(
-    async (emailForTelemetry?: string | null) => {
+    async (expectedUid: string) => {
+      attemptedUid.current = expectedUid;
       setLoading(true);
+      setVerifiedUid(null);
       setError('');
       try {
-        await verifyAdminGoogleSession();
-        trackAdminLoginAttempt(emailForTelemetry || 'google-admin', true);
-        navigate('/admin', { replace: true });
+        const result = await verifyAdminGoogleSession();
+        // The allowlist response must belong to the still-current Firebase account.
+        if (!result.authorized || result.uid !== expectedUid || auth.currentUser?.uid !== expectedUid) {
+          throw new Error('Google session changed. Please select your approved account again.');
+        }
+        setVerifiedUid(expectedUid);
+        // The server's authenticated audit contains the account attribution.
+        // Analytics must not interfere with completing sign-in.
+        try { trackAdminLoginAttempt('google-admin', true); } catch { /* non-blocking */ }
       } catch (err: any) {
-        trackAdminLoginAttempt(emailForTelemetry || 'google-admin', false);
-        setError(
-          err?.message ||
-            'Access denied. This Google account is not authorized for CalebDeck Admin.'
-        );
-        try {
-          await signOut(auth);
-        } catch {
-          // Ignore signOut failure
+        try { trackAdminLoginAttempt('google-admin', false); } catch { /* non-blocking */ }
+        setError(err?.message || 'Could not verify admin access. Please try again.');
+        if (auth.currentUser?.uid === expectedUid) {
+          try { await signOut(auth); } catch { /* ignore sign-out failure */ }
         }
       } finally {
         setLoading(false);
       }
     },
-    [navigate]
+    []
   );
 
-  // If an already-verified admin lands on /admin/login, forward to /admin
+  // Firestore's role snapshot can lag the successful allowlist API response.
+  // Never navigate until AuthContext and the current Firebase session both
+  // agree on the same verified administrator.
+  const roleReady = isAdminLoginReady(verifiedUid, user, auth.currentUser?.uid);
   useEffect(() => {
-    if (user && user.role === 'ADMIN') {
-      navigate('/admin', { replace: true });
-    }
-  }, [user, navigate]);
+    if (roleReady) navigate('/admin', { replace: true });
+  }, [roleReady, navigate]);
+
+  useEffect(() => {
+    if (!verifiedUid || roleReady) return;
+    const timeout = window.setTimeout(() => {
+      setVerifiedUid(null);
+      setError('Google access was approved, but your admin profile has not synced yet. Check your connection and try again.');
+    }, 20000);
+    return () => window.clearTimeout(timeout);
+  }, [verifiedUid, roleReady]);
+
+  // A restored admin session is verified against the allowlist before
+  // forwarding. Do not race the popup or the redirect-result handler.
+  useEffect(() => {
+    if (checkingRedirect || loading || verifiedUid || user?.role !== 'ADMIN') return;
+    if (auth.currentUser?.uid !== user.uid || attemptedUid.current === user.uid) return;
+    void verifyCurrentGoogleUser(user.uid);
+  }, [checkingRedirect, loading, verifiedUid, user, verifyCurrentGoogleUser]);
 
   // Complete Google sign-in if returning from mobile/iOS PWA redirect flow
   useEffect(() => {
@@ -66,7 +90,7 @@ export default function AdminLogin() {
       try {
         const result = await getRedirectResult(auth);
         if (active && result?.user) {
-          await verifyCurrentGoogleUser(result.user.email);
+          await verifyCurrentGoogleUser(result.user.uid);
         }
       } catch (err: any) {
         if (active) {
@@ -86,7 +110,7 @@ export default function AdminLogin() {
   }, [verifyCurrentGoogleUser]);
 
   const handleGoogleSignIn = async () => {
-    if (loading) return;
+    if (loading || checkingRedirect || verifiedUid) return;
     setLoading(true);
     setError('');
 
@@ -95,7 +119,7 @@ export default function AdminLogin() {
 
     try {
       const res = await signInWithPopup(auth, provider);
-      await verifyCurrentGoogleUser(res.user.email);
+      await verifyCurrentGoogleUser(res.user.uid);
     } catch (err: any) {
       const code = String(err?.code || '');
 
@@ -184,17 +208,17 @@ export default function AdminLogin() {
             <button
               type="button"
               onClick={handleGoogleSignIn}
-              disabled={loading || checkingRedirect}
+              disabled={loading || checkingRedirect || !!verifiedUid}
               className={`w-full py-3.5 px-5 rounded-2xl font-bold text-sm flex items-center justify-center gap-3 border transition-all cursor-pointer disabled:opacity-60 ${
                 isDark
                   ? 'bg-white text-[#110C1D] border-white hover:bg-gray-100 shadow-lg'
                   : 'bg-[#110C1D] text-white border-[#110C1D] hover:bg-[#23193B] shadow-lg'
               }`}
             >
-              {loading || checkingRedirect ? (
+              {loading || checkingRedirect || verifiedUid ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{checkingRedirect ? 'Checking session...' : 'Verifying access...'}</span>
+                  <span>{verifiedUid ? 'Syncing admin profile...' : checkingRedirect ? 'Checking session...' : 'Verifying access...'}</span>
                 </>
               ) : (
                 <>
