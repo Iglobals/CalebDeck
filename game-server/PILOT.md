@@ -77,3 +77,11 @@ Deploy the updated hall.js and static game assets together. Inside David Hall, c
 A browser remembers a preferred bunk and decoration in local storage. This preference is shared by accounts using the same browser profile and origin. It grants no ownership. Each reconnect requests the saved bed once. If occupied, the new assignment keeps the decor. Clearing browser storage removes the preference. Disconnect releases the bunk. No account records, purchases or Firestore writes are involved.
 
 Verify with two guests that previews remain local, a saved design appears for the roommate and changing bunks clears the previous design. Reload while another guest occupies the preferred bunk to check fallback.
+
+## Student phone and photo assignments
+
+Ship work.js alongside server.js and phone.js alongside game.js. Use the same client and room service release. The new phone opens the inbox, campus tools, photo desk, wallet, album and backpack store. An assignment requires two indoor stops in order. The server checks the player's position, sequence and balance, pays 30 CalebCoins on completion and controls prices and ownership. It does not evaluate photo content. The last six small in-game images remain in browser memory. No camera permission or photo upload is required.
+
+These are non-redeemable pilot rewards. Each new socket starts with zero coins and a navy backpack. The album, wallet, purchases and messages reset on reconnect. Do not promise durable goods or real value. Before any persistent economy, implement account storage, idempotent transactions and abuse limits.
+
+Verify with two accounts. Accept a request through Phone → Inbox, read a message, and check the badge clears. Use Jobs to walk into New Cafeteria and the Library, taking a photo at each. Verify the album, buy Clay, check the wallet and confirm the other player sees the backpack without receiving balance or history.

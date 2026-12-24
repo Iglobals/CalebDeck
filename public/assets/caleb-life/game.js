@@ -1,3 +1,4 @@
+import {makePhone} from './phone.js'
 import {interior,fabrics} from './rooms.js'
 import {inside,point,facing} from './world.js'
 import {ayoTable} from './ayo-ui.js'
@@ -391,9 +392,11 @@ function animateClassmates(t,dt){
   pose(o,t,stride(o,dt,Math.abs(before-o.body.position.z)))
  })
 }
+let bags={}
 function student(look,guest){
 
- const rig=model(scene,look,guest===id),{body}=rig
+ const rig=model(scene,look,guest===id,bags[guest]),{body}=rig
+ rig.bag=bags[guest]||0
  if(guest!==id){
  const c=document.createElement('canvas');c.width=256;c.height=64
  const ctx=c.getContext('2d');ctx.fillStyle='#112249';ctx.beginPath();ctx.roundRect(0,0,256,64,32);ctx.fill()
@@ -426,6 +429,8 @@ window.addEventListener('message',event=>{
  ws.onclose=e=>{ayo.reset(false);if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
+ if(m.work){phone.receive(m.work);return}
+ if(m.bags){bags=m.bags;return}
  if(m.ayo){
    ayo.receive(m.ayo)
    if(m.ayo.approaching){intro=false;if(!atBoard())walking='table'}
@@ -452,15 +457,15 @@ window.addEventListener('message',event=>{
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
    return
  }
- if(m.id){if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
- if(m.direct||m.contact||m.socialError){socialUI.contact(m);return}
+ if(m.id){bags={};phone.reset();if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.direct||m.contact||m.socialError){socialUI.contact(m);phone.refresh();return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
  if($('online').textContent!==m.players.length+' online')$('online').textContent=m.players.length+' online'
  for(let [i,o] of players)if(!m.players.some(p=>p.id===i)){removeStudent(o.body);players.delete(i)}
  for(let p of m.players){
  let o=players.get(p.id)
- if(!o||o.look!==String(p.look)){
+ if(!o||o.look!==String(p.look)||o.bag!==(bags[p.id]||0)){
  if(o)removeStudent(o.body)
  o=student(p.look,p.id);players.set(p.id,o);o.body.position.set(p.x,0,p.z)
  }
@@ -523,6 +528,7 @@ $('exitRoom').onclick=()=>walk(indoors)
 $('interact').onclick=()=>{
  if(walking!==null&&ayo.busy()){ayo.open();return}
  if(walking!==null){send({walk:'stop'});walking=null;return}
+ if(indoors&&indoors===phone.task())return phone.shoot()
  if(!indoors)return walk(area+5)
  if(indoors===3)return startAyo()
  if(indoors===2&&hall)return roomMenu()
@@ -591,7 +597,7 @@ function draw(ms){
  const nearDoor=!room&&area>0&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
  const use=$('interact')
  const label=walking!==null?'Stop walking':nearDoor?'Enter '+places[area][0]:
-   room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2&&hall?'My room · '+myRoom():room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
+   room&&room===phone.task()?'Take photo':room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2&&hall?'My room · '+myRoom():room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
  if(use.textContent!==label){use.textContent=label;use.hidden=!label}
  if(walking!==null && me.p.move&&!moving){
    const angle=me.p.a-yaw
@@ -704,6 +710,21 @@ const socialUI=social({
 })
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
 
+const phone=makePhone({
+ menu,panel,button,icon,dialog,social:socialUI,send,walk,travel,day,toast,
+ location:()=>places[area][0],
+ capture(){
+   // Draw directly to a small local print without retaining the WebGL buffer.
+   const print=document.createElement('canvas')
+   const scale=480/Math.max(r.domElement.width,r.domElement.height)
+   print.width=Math.round(r.domElement.width*scale)
+   print.height=Math.round(r.domElement.height*scale)
+   r.render(scene,camera)
+   print.getContext('2d').drawImage(r.domElement,0,0,print.width,print.height)
+   return print
+ }
+})
+dialog.addEventListener('close',()=>phone.refresh())
 const ayo=ayoTable({menu,button,panel,dialog,send,toast,
   friends:socialUI.friendIds,locate:i=>atlas.open(i)})
 
