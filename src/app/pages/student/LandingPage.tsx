@@ -208,7 +208,7 @@ function PublicLandingPage() {
       <header className="sticky top-0 z-50 border-b border-[#110C1D]/[0.07] dark:border-white/[0.08] bg-[#FAF9F6]/85 dark:bg-[#0B0813]/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
           <div
-            onDoubleClick={() => navigate('/admin/login')}
+            onDoubleClick={import.meta.env.VITE_ADMIN_PWA_CUTOVER === 'true' ? undefined : () => navigate('/admin/login')}
             className="flex items-center gap-3 shrink-0 cursor-pointer"
           >
             <Logo size="md" />

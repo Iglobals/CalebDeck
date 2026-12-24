@@ -364,7 +364,7 @@ export default function AdminLogin() {
         <div className="mt-6 flex flex-col items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => window.location.assign('https://calebdeck.com/')}
             className={`inline-flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer ${
               isDark ? 'text-white/55 hover:text-white' : 'text-gray-500 hover:text-gray-900'
             }`}
