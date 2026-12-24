@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { decideAdminLoginResume, isAdminLoginReady, preferAdminRedirect, readAdminLoginIntent } from '../src/services/adminLoginState.ts';
+const now = 1700000000000;
+const intent = readAdminLoginIntent(JSON.stringify({ flow: 'redirect', startedAt: now - 5000 }), now);
+assert.ok(intent);
+assert.equal(readAdminLoginIntent(null, now), null);
+assert.equal(readAdminLoginIntent('broken', now), null);
+assert.equal(readAdminLoginIntent(JSON.stringify({ flow: 'popup', startedAt: now - 16 * 60 * 1000 }), now), null);
+assert.equal(readAdminLoginIntent(JSON.stringify({ flow: 'redirect', startedAt: now + 1000 }), now), null);
+assert.equal(readAdminLoginIntent(JSON.stringify({ flow: 'unsupported', startedAt: now }), now), null);
+const uid = 'account-a';
+assert.deepEqual(decideAdminLoginResume(uid, uid, true, intent), { action: 'verify', uid });
+assert.deepEqual(decideAdminLoginResume(uid, 'different-account', true, intent), { action: 'retry' });
+assert.deepEqual(decideAdminLoginResume(uid, undefined, false, intent), { action: 'retry' });
+assert.deepEqual(decideAdminLoginResume(undefined, uid, true, intent, 'ADMIN'), { action: 'confirm', uid });
+assert.deepEqual(decideAdminLoginResume(undefined, uid, true, intent, 'STUDENT'), { action: 'confirm', uid });
+assert.deepEqual(decideAdminLoginResume(undefined, uid, false, intent), { action: 'retry' });
+assert.deepEqual(decideAdminLoginResume(undefined, undefined, false, intent), { action: 'retry' });
+assert.deepEqual(decideAdminLoginResume(undefined, uid, true, null, 'ADMIN'), { action: 'none' });
+assert.deepEqual(decideAdminLoginResume(undefined, uid, true, null, 'STUDENT'), { action: 'confirm', uid });
+assert.deepEqual(decideAdminLoginResume(undefined, undefined, false, null), { action: 'none' });
+// Intent never authorizes or sets the role. Server rejection or missing role
+// must still prevent entering the dashboard even after UI recovery.
+assert.equal(isAdminLoginReady(null, { uid, role: 'ADMIN' }, uid), false);
+assert.equal(isAdminLoginReady(uid, { uid, role: 'STUDENT' }, uid), false);
+assert.equal(isAdminLoginReady(uid, { uid, role: 'ADMIN' }, 'different-account'), false);
+assert.equal(isAdminLoginReady(uid, { uid, role: 'ADMIN' }, uid), true);
+assert.equal(preferAdminRedirect('Mozilla iPhone Safari', 5, false), true);
+assert.equal(preferAdminRedirect('Mozilla Macintosh Safari', 5, false), true);
+assert.equal(preferAdminRedirect('Mozilla Android Chrome', 5, false), true);
+assert.equal(preferAdminRedirect('Mozilla Windows Chrome', 0, false), false);
+assert.equal(preferAdminRedirect('Mozilla Macintosh Safari', 0, false), false);
+assert.equal(preferAdminRedirect('Mozilla Windows Chrome', 0, true), true);
+console.log('Admin mobile Google redirect and recovery checks passed.');

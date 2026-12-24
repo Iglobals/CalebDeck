@@ -16,22 +16,60 @@ import { useAuth } from '../../../context/AuthContext';
 import { verifyAdminGoogleSession } from '../../../services/adminAuth';
 import { trackAdminLoginAttempt } from '../../../services/analytics';
 import { BRAND_CONFIG } from '../../../config/brand';
-import { isAdminLoginReady } from '../../../services/adminLoginState';
+import {
+  ADMIN_LOGIN_INTENT_KEY,
+  decideAdminLoginResume,
+  isAdminLoginReady,
+  preferAdminRedirect,
+  readAdminLoginIntent,
+  type AdminGoogleFlow,
+} from '../../../services/adminLoginState';
+
+function rememberIntent(flow: AdminGoogleFlow) {
+  try {
+    sessionStorage.setItem(ADMIN_LOGIN_INTENT_KEY, JSON.stringify({ flow, startedAt: Date.now() }));
+  } catch { /* Storage can be unavailable in an embedded browser. */ }
+}
+
+function clearIntent() {
+  try { sessionStorage.removeItem(ADMIN_LOGIN_INTENT_KEY); } catch { /* optional UI hint */ }
+}
+
+function currentIntent() {
+  try { return readAdminLoginIntent(sessionStorage.getItem(ADMIN_LOGIN_INTENT_KEY), Date.now()); }
+  catch { return null; }
+}
 
 export default function AdminLogin() {
   const [loading, setLoading] = useState(false);
   const [checkingRedirect, setCheckingRedirect] = useState(true);
   const [error, setError] = useState('');
+  const [recoveryUid, setRecoveryUid] = useState<string | null>(null);
+  const [flow, setFlow] = useState<AdminGoogleFlow | null>(null);
   const [verifiedUid, setVerifiedUid] = useState<string | null>(null);
   const attemptedUid = useRef<string | null>(null);
   const navigate = useNavigate();
   const { studentTheme } = useTheme();
   const { user } = useAuth();
   const isDark = studentTheme === 'dark';
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const useFullPage = preferAdminRedirect(navigator.userAgent, navigator.maxTouchPoints, standalone);
 
   const verifyCurrentGoogleUser = useCallback(
     async (expectedUid: string) => {
+      if (auth.currentUser?.uid !== expectedUid) {
+        attemptedUid.current = auth.currentUser?.uid || expectedUid;
+        setFlow(null);
+        clearIntent();
+        setRecoveryUid(null);
+        setError('Google session changed. Please select your approved account again.');
+        setLoading(false);
+        return;
+      }
       attemptedUid.current = expectedUid;
+      setRecoveryUid(null);
+      setFlow(null);
       setLoading(true);
       setVerifiedUid(null);
       setError('');
@@ -52,6 +90,7 @@ export default function AdminLogin() {
           try { await signOut(auth); } catch { /* ignore sign-out failure */ }
         }
       } finally {
+        clearIntent();
         setLoading(false);
       }
     },
@@ -78,67 +117,109 @@ export default function AdminLogin() {
   // A restored admin session is verified against the allowlist before
   // forwarding. Do not race the popup or the redirect-result handler.
   useEffect(() => {
-    if (checkingRedirect || loading || verifiedUid || user?.role !== 'ADMIN') return;
+    if (checkingRedirect || loading || recoveryUid || verifiedUid || user?.role !== 'ADMIN') return;
     if (auth.currentUser?.uid !== user.uid || attemptedUid.current === user.uid) return;
     void verifyCurrentGoogleUser(user.uid);
-  }, [checkingRedirect, loading, verifiedUid, user, verifyCurrentGoogleUser]);
+  }, [checkingRedirect, loading, recoveryUid, verifiedUid, user, verifyCurrentGoogleUser]);
 
-  // Complete Google sign-in if returning from mobile/iOS PWA redirect flow
+  // Full-page redirect returns here on mobile. If the SDK lost its result
+  // but restored a Google session, offer explicit confirmation instead of
+  // assuming the account is the one the user selected.
   useEffect(() => {
     let active = true;
+    const intent = currentIntent();
+    const warning = window.setTimeout(() => {
+      if (active) setError('Google session check is taking longer than usual. If it does not finish, reload this page in your browser and try again.');
+    }, 20000);
     const handleRedirect = async () => {
       try {
         const result = await getRedirectResult(auth);
-        if (active && result?.user) {
-          await verifyCurrentGoogleUser(result.user.uid);
+        await auth.authStateReady();
+        if (!active) return;
+        const current = auth.currentUser;
+        const decision = decideAdminLoginResume(
+          result?.user.uid,
+          current?.uid,
+          !!current?.providerData.some(provider => provider.providerId === 'google.com'),
+          intent,
+          user?.role,
+        );
+        clearIntent();
+        window.clearTimeout(warning);
+        setCheckingRedirect(false);
+        setError('');
+        if (decision.action === 'verify') {
+          await verifyCurrentGoogleUser(decision.uid);
+        } else if (decision.action === 'confirm') {
+          setRecoveryUid(decision.uid);
+        } else if (decision.action === 'retry') {
+          // Do not automatically verify a different or pre-existing account.
+          if (current) attemptedUid.current = current.uid;
+          setError('Google sign-in did not complete in this browser. Please try again.');
         }
       } catch (err: any) {
         if (active) {
-          const code = String(err?.code || '');
-          if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-            setError(err?.message || 'Google sign-in could not be completed. Please try again.');
+          clearIntent();
+          const current = auth.currentUser;
+          if (current) attemptedUid.current = current.uid;
+          if (current?.providerData.some(provider => provider.providerId === 'google.com')) {
+            setRecoveryUid(current.uid);
           }
+          setError(err?.message || 'Google sign-in could not be completed. Please try again.');
         }
       } finally {
+        window.clearTimeout(warning);
         if (active) setCheckingRedirect(false);
       }
     };
-    handleRedirect();
+    void handleRedirect();
     return () => {
       active = false;
+      window.clearTimeout(warning);
     };
   }, [verifyCurrentGoogleUser]);
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (mode: AdminGoogleFlow) => {
     if (loading || checkingRedirect || verifiedUid) return;
     setLoading(true);
+    setRecoveryUid(null);
     setError('');
+    setFlow(mode);
+    rememberIntent(mode);
 
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
 
     try {
+      if (mode === 'redirect') {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       const res = await signInWithPopup(auth, provider);
       await verifyCurrentGoogleUser(res.user.uid);
     } catch (err: any) {
       const code = String(err?.code || '');
-
-      // On iOS standalone PWA or browsers that block popups, fall back to redirect
-      if (
-        code === 'auth/popup-blocked' ||
-        code === 'auth/operation-not-supported-in-this-environment'
-      ) {
+      if (mode === 'popup' && (
+        code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment'
+      )) {
         try {
+          setFlow('redirect');
+          rememberIntent('redirect');
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr: any) {
-          setError(redirectErr?.message || 'Could not start Google sign-in.');
+          setError(redirectErr?.message || 'Could not start full-page Google sign-in.');
         }
       } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setError('Google sign-in was cancelled. Select an authorized account to continue.');
       } else {
         setError(err?.message || 'Google sign-in failed. Please try again.');
       }
+      clearIntent();
+      // Do not auto-forward a previously restored role after a failed selection.
+      const current = auth.currentUser;
+      if (current) attemptedUid.current = current.uid;
+      setFlow(null);
       setLoading(false);
     }
   };
@@ -207,7 +288,7 @@ export default function AdminLogin() {
 
             <button
               type="button"
-              onClick={handleGoogleSignIn}
+              onClick={() => void handleGoogleSignIn(useFullPage ? 'redirect' : 'popup')}
               disabled={loading || checkingRedirect || !!verifiedUid}
               className={`w-full py-3.5 px-5 rounded-2xl font-bold text-sm flex items-center justify-center gap-3 border transition-all cursor-pointer disabled:opacity-60 ${
                 isDark
@@ -218,7 +299,7 @@ export default function AdminLogin() {
               {loading || checkingRedirect || verifiedUid ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{verifiedUid ? 'Syncing admin profile...' : checkingRedirect ? 'Checking session...' : 'Verifying access...'}</span>
+                  <span>{verifiedUid ? 'Syncing admin profile...' : checkingRedirect ? 'Checking Google session...' : flow ? 'Opening Google sign-in...' : 'Verifying admin access...'}</span>
                 </>
               ) : (
                 <>
@@ -244,6 +325,29 @@ export default function AdminLogin() {
                 </>
               )}
             </button>
+
+            {recoveryUid && auth.currentUser?.uid === recoveryUid && (
+              <div className="space-y-2 rounded-xl border p-3 text-center">
+                <p className="text-xs">Google session found: {auth.currentUser.email || 'signed-in account'}. Confirm that this is the approved account you intended to use.</p>
+                <button type="button" disabled={loading || checkingRedirect || !!verifiedUid}
+                  onClick={() => void verifyCurrentGoogleUser(recoveryUid)}
+                  className="text-sm font-bold text-[#7C3AED] disabled:opacity-60">
+                  Verify this Google account
+                </button>
+              </div>
+            )}
+
+            {!useFullPage && !loading && !checkingRedirect && !verifiedUid && (
+              <button type="button" onClick={() => void handleGoogleSignIn('redirect')}
+                className="w-full text-xs font-bold text-[#7C3AED]">
+                Use full-page sign-in instead
+              </button>
+            )}
+            {standalone && (
+              <p className="text-[11px] leading-relaxed text-center">
+                If Google opens Safari outside this installed app, finish sign-in at calebdeck.com/admin/login in Safari. The app and browser may keep separate sessions.
+              </p>
+            )}
 
             <div
               className={`rounded-xl px-4 py-3 text-[11px] leading-relaxed text-center ${
