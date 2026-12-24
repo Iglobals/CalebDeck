@@ -7,6 +7,14 @@
     ],
     "rewrites": [
         {
+            "source": "/__/auth/:path*",
+            "destination": "https://calebdeck-1f4bc.firebaseapp.com/__/auth/:path*"
+        },
+        {
+            "source": "/__/firebase/init.json",
+            "destination": "https://calebdeck-1f4bc.firebaseapp.com/__/firebase/init.json"
+        },
+        {
             "source": "/api/fashion-delivery-request",
             "destination": "/api/fashion-delivery?route=request"
         },
@@ -30,7 +38,7 @@
             "destination": "/api/fashion-delivery?route=share-meta&id=:id"
         },
         {
-            "source": "/((?!api/|assets/).*)",
+            "source": "/((?!api/|assets/|__/auth(?:/|$)|__/firebase/init\\.json$).*)",
             "destination": "/index.html"
         }
     ],
@@ -67,7 +75,7 @@
             ]
         },
         {
-            "source": "/(.*)",
+            "source": "/((?!__/auth(?:/|$)).*)",
             "headers": [
                 {
                     "key": "X-Content-Type-Options",
@@ -84,6 +92,48 @@
                 {
                     "key": "Referrer-Policy",
                     "value": "strict-origin-when-cross-origin"
+                }
+            ]
+        },
+        {
+            "source": "/__/auth/:path*",
+            "headers": [
+                {
+                    "key": "X-Content-Type-Options",
+                    "value": "nosniff"
+                },
+                {
+                    "key": "X-XSS-Protection",
+                    "value": "1; mode=block"
+                },
+                {
+                    "key": "Referrer-Policy",
+                    "value": "strict-origin-when-cross-origin"
+                },
+                {
+                    "key": "X-Frame-Options",
+                    "value": "SAMEORIGIN"
+                },
+                {
+                    "key": "Cache-Control",
+                    "value": "private, no-store"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex, nofollow"
+                }
+            ]
+        },
+        {
+            "source": "/__/firebase/init.json",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "private, no-store"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex, nofollow"
                 }
             ]
         }
