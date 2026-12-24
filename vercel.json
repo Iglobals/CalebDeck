@@ -27,6 +27,16 @@
             "destination": "/api/calebnet?path=$1"
         },
         {
+            "source": "/((?!api(?:/|$)|assets(?:/|$)|admin-icons(?:/|$)|__/auth(?:/|$)|__/firebase/init\\.json$|admin\\.webmanifest$|admin-sw\\.js$|firebase-messaging-sw\\.js$|admin\\.html$).*)",
+            "has": [
+                {
+                    "type": "host",
+                    "value": "admin\\.calebdeck\\.com"
+                }
+            ],
+            "destination": "/admin.html"
+        },
+        {
             "source": "/fashion/product/:id",
             "has": [
                 {
@@ -38,7 +48,7 @@
             "destination": "/api/fashion-delivery?route=share-meta&id=:id"
         },
         {
-            "source": "/((?!api/|assets/|__/auth(?:/|$)|__/firebase/init\\.json$).*)",
+            "source": "/((?!api/|assets/|admin-icons(?:/|$)|admin\\.webmanifest$|admin-sw\\.js$|admin\\.html$|__/auth(?:/|$)|__/firebase/init\\.json$).*)",
             "destination": "/index.html"
         }
     ],
@@ -126,6 +136,64 @@
         },
         {
             "source": "/__/firebase/init.json",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "private, no-store"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex, nofollow"
+                }
+            ]
+        },
+        {
+            "source": "/admin.html",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "private, no-store"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex, nofollow"
+                }
+            ]
+        },
+        {
+            "source": "/admin-sw.js",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=0, must-revalidate"
+                },
+                {
+                    "key": "Service-Worker-Allowed",
+                    "value": "/"
+                }
+            ]
+        },
+        {
+            "source": "/admin.webmanifest",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=0, must-revalidate"
+                },
+                {
+                    "key": "Content-Type",
+                    "value": "application/manifest+json"
+                }
+            ]
+        },
+        {
+            "source": "/((?!__/auth(?:/|$)|__/firebase/init\\.json$|assets/|api/|admin-icons/|admin\\.webmanifest$|admin-sw\\.js$|firebase-messaging-sw\\.js$).*)",
+            "has": [
+                {
+                    "type": "host",
+                    "value": "admin\\.calebdeck\\.com"
+                }
+            ],
             "headers": [
                 {
                     "key": "Cache-Control",

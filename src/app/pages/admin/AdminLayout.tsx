@@ -663,7 +663,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
             <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
               <Link
-                to="/"
+                to="https://calebdeck.com/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
