@@ -415,7 +415,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Architectural Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-64 h-[100dvh] flex flex-col border-r transition-transform duration-300 ease-in-out lg:transform-none print:hidden ${
+        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-50 w-64 h-[100dvh] shrink-0 flex flex-col border-r transition-transform duration-300 ease-in-out lg:transform-none print:hidden ${
           isDark ? 'bg-[#141020] border-white/10' : 'bg-white border-gray-200/90'
         } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
@@ -569,7 +569,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Content Shell */}
-      <div className="flex-1 flex flex-col h-[100dvh] overflow-y-auto overflow-x-hidden relative print:h-auto print:overflow-visible">
+      <div className="flex-1 min-w-0 flex flex-col h-[100dvh] overflow-y-auto overflow-x-hidden relative print:h-auto print:overflow-visible">
         {/* Top Header — explicit iOS PWA safe-area top inset so controls clear the iPhone notch & signal bar */}
         <header
           className={`lg:px-8 pb-3.5 sticky top-0 z-30 border-b backdrop-blur-xl print:hidden ${
@@ -594,7 +594,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             </button>
 
             {/* Universal Admin Quick-Jump Search */}
-            <div className="flex-1 max-w-xl relative" ref={searchRef}>
+            <div className="flex-1 min-w-0 max-w-xl relative" ref={searchRef}>
               <div className="relative">
                 <Search
                   className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 ${
@@ -682,10 +682,10 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
         {/* Main Workspace */}
         <main
-          className="flex-1 p-4 sm:p-6 lg:p-8"
+          className="flex-1 w-full min-w-0 p-4 sm:p-6 lg:p-8"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }}
         >
-          <div className="max-w-7xl mx-auto space-y-6">
+          <div className="w-full min-w-0 max-w-7xl mx-auto space-y-6">
             {pushPermissionStatus === 'default' && (
               <div className="bg-[#7C3AED] text-white py-2.5 px-4 rounded-2xl text-center text-xs sm:text-sm font-semibold flex flex-col sm:flex-row justify-between items-center gap-3 print:hidden">
                 <div className="flex items-center gap-2">
@@ -771,7 +771,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             )}
 
             {/* Page Title & Action Row */}
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="flex min-w-0 flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <h1
                   className={`text-2xl lg:text-3xl font-black tracking-tight ${
@@ -789,7 +789,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                   {resolvedSubtitle}
                 </p>
               </div>
-              {actions && <div className="flex items-center gap-2.5 shrink-0">{actions}</div>}
+              {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5">{actions}</div>}
             </div>
 
             {children}
