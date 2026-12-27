@@ -128,3 +128,21 @@ Run `node game-server/checks/traffic.mjs` from the repository root. It compares 
 Run the emulator command above with `node checks/pilot.mjs --full-room` inside the quotes for the 26-client check. It fills one room, checks movement and chat on all 25 sockets, then checks that the extra player is isolated. Use only the local demo project.
 
 Deploy the server and static game assets together when possible. Older clients never request patches. Updated clients send deltas=1 with their appearance and accept legacy frames. New connections start with a full snapshot. Membership changes and periodic refreshes replace the roster, and a skipped update forces a full snapshot on the next send to that socket.
+
+## Cloudflare comparison (disabled prototype)
+
+One Durable Object runs the same room.js simulation as Node. There is a single 25-connection pilot room including pending handshakes. Additional connections get HTTP 429. This is unsuitable for a public launch. The room runs 50 ms ticks while occupied and stops ticking when empty. Active sockets prevent hibernation. A restart loses the room and players must reconnect.
+
+Install root and game-server dependencies and put workerd 1.20250906.0 on PATH (or set WORKERD to its absolute path). From game-server run:
+
+```sh
+firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "bash checks/edge.sh"
+```
+
+The script uses loopback ports 8791–8793 and the existing demo emulator ports. LOCAL_BRIDGE only exists in the local Cap'n Proto test configuration. It runs the same pilotProfile verifier against emulators without contacting Vercel. The test times 20 direction changes up to the final receiver on 25 local sockets. This measures tick scheduling and transport on one machine, excluding browser rendering, Internet latency and hosted limits.
+
+Hosted wiring for a later approved test:
+
+* Keep the public launch flag off. The Worker has no public routes, preview URLs or workers.dev endpoint enabled. It accepts only DECK_ORIGIN and only when ENABLED is exactly true. Never set LOCAL_BRIDGE in a deployment.
+* The existing Vercel auth handler requires CALEB_LIFE_EDGE_PILOT=true for POST /api/auth/life-pilot on https://calebdeck.com. This route is disabled by default. It verifies the existing ID token with revocation checking and the calebLifePilot claim on entry and profile saves. It only reads or saves the caller's game preferences. No Firebase service account key belongs on Cloudflare. Do not log tokens. Limit handshake traffic before exposing the Worker.
+* A hosted test needs an approved HTTPS route and a trusted wss:// endpoint ending in /room on the tester build. There is no admin readiness handshake on this prototype. Do not use it for public activation. Disabling the bridge blocks new admissions, while existing connections last until token expiry (at most an hour). End active pilot sessions separately if immediate shutdown is needed.

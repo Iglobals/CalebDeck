@@ -7,6 +7,9 @@ import {spawn} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import {roster} from '../../public/assets/caleb-life/network.js'
+import http from 'node:http'
+import {pilotProfile} from '../edge/profile.js'
+import {performance} from 'node:perf_hooks'
 import {randomUUID} from 'node:crypto'
 
 const projectId='demo-caleb-life'
@@ -18,7 +21,8 @@ const app=initializeApp({projectId})
 const auth=getAuth(app),db=getFirestore(app)
 const setting=db.doc('settings/calebLife')
 const sockets=[]
-let server
+const edge=process.argv.includes('--edge')
+let server,bridge
 async function until(f,label){
  for(let i=0;i<150;i++){
    const result=await f()
@@ -38,13 +42,16 @@ async function identity(pilot){
  return {uid,token:(await r.json()).idToken}
 }
 function open(account,site=origin){
- const ws=new WebSocket('ws://127.0.0.1:8791/room',{origin:site})
+ const ws=new WebSocket(edge?'ws://127.0.0.1:8792/room':'ws://127.0.0.1:8791/room',{origin:site})
  sockets.push(ws)
  ws.packets=[]
  const decode=roster()
  ws.on('open',()=>ws.send(account.token))
  ws.on('message',(b,binary)=>{
-   if(binary)ws.players=decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
+   if(binary){
+     ws.players=decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
+     ws.measure?.(ws.players)
+   }
    else ws.packets.push(JSON.parse(b))
  })
  ws.on('close',code=>ws.code=code)
@@ -54,12 +61,28 @@ function open(account,site=origin){
 }
 try{
  await setting.set({live:false})
- server=spawn(process.execPath,['server.js'],{cwd:new URL('../',import.meta.url),stdio:'inherit'})
- await until(async()=>{try{return (await fetch('http://127.0.0.1:8791/readyz')).ok}catch{return false}},'ready')
+ if(edge){
+   bridge=http.createServer(async(req,res)=>{
+     try{
+       assert.equal(req.url,'/api/auth/life-pilot')
+       let body=''
+       for await(const chunk of req)body+=chunk
+       const result=await pilotProfile(auth,db,req.headers.authorization.slice(7),JSON.parse(body))
+       res.writeHead(result.status).end(JSON.stringify(result.data??{}))
+     }catch(e){console.error(e.name,e.code);res.writeHead(500).end()}
+   })
+   await new Promise(resolve=>bridge.listen(8793,'127.0.0.1',resolve))
+   assert.equal((await fetch('http://127.0.0.1:8792/room')).status,426)
+ }else{
+   server=spawn(process.execPath,['server.js'],{cwd:new URL('../',import.meta.url),stdio:'inherit'})
+   await until(async()=>{try{return (await fetch('http://127.0.0.1:8791/readyz')).ok}catch{return false}},'ready')
+ }
  const pilot=await identity(true),other=await identity(true),student=await identity(false)
- for(const blocked of [open(student),open(pilot,env.ADMIN_ORIGIN)])assert.equal(await until(()=>blocked.code,'rejected'),4003)
+ for(const blocked of edge?[open(student)]:[open(student),open(pilot,env.ADMIN_ORIGIN)])assert.equal(await until(()=>blocked.code,'rejected'),4003)
  const a=open(pilot)
  await a.wait('onboarding')
+ const duplicate=open(pilot)
+ assert.equal(await until(()=>duplicate.code,'duplicate'),4003)
  a.post({profile:{nickname:'admin',bed:1}})
  await a.wait('profileError')
  a.post({profile:{nickname:'Kemi',bed:1,uid:student.uid,role:'admin'}})
@@ -86,15 +109,17 @@ try{
  await until(()=>a.code,'leave')
  const back=open(pilot)
  assert.deepEqual((await back.wait('id')).profile,{nickname:'Kemi22',bed:12})
- await setting.set({live:true})
- await delay(400)
- const live=open(student)
- await live.wait('onboarding')
- live.post({profile:{nickname:'Jay',bed:4}})
- await live.wait('id')
- await setting.set({live:false})
- assert.equal(await until(()=>live.code,'pause'),4004)
- assert.equal(back.readyState,1)
+ if(!edge){
+   await setting.set({live:true})
+   await delay(400)
+   const live=open(student)
+   await live.wait('onboarding')
+   live.post({profile:{nickname:'Jay',bed:4}})
+   await live.wait('id')
+   await setting.set({live:false})
+   assert.equal(await until(()=>live.code,'pause'),4004)
+   assert.equal(back.readyState,1)
+ }
  if(process.argv.includes('--full-room')){
    async function join(index){
      const peer=open(await identity(true))
@@ -106,8 +131,17 @@ try{
    }
    const peers=[b,back,...await Promise.all(Array.from({length:23},(_,i)=>join(i)))]
    await until(()=>peers.every(p=>p.players?.length===25),'full room')
-   const next=await join(23)
-   await until(()=>next.players?.length===1,'overflow room')
+   const next=edge?null:await join(23)
+   if(edge){
+     for(const [site,status] of [[origin,429],[env.ADMIN_ORIGIN,403]]){
+       const probe=new WebSocket('ws://127.0.0.1:8792/room',{origin:site})
+       await new Promise((resolve,reject)=>{
+         probe.once('unexpected-response',(_,res)=>{res.resume();resolve(res.statusCode)})
+         probe.once('error',reject)
+         probe.once('open',()=>{probe.terminate();reject(Error('Unexpected admission'))})
+       }).then(actual=>assert.equal(actual,status))
+     }
+   }else await until(()=>next.players?.length===1,'overflow room')
    const before=b.players.find(p=>p.id===second.id).z
    b.post({x:0,z:-1})
    await until(()=>peers.every(p=>p.players.some(v=>v.id===second.id&&v.z<before)),'movement on all clients')
@@ -115,13 +149,35 @@ try{
    b.post({chat:'Room check'})
    await until(()=>peers.every(p=>p.packets.some(m=>m.chat==='Room check')),'room chat')
    await delay(250)
-   assert.equal(next.players.length,1)
-   assert(!next.packets.some(m=>m.chat==='Room check'))
-   console.log('PASS: 25 connected peers received movement and chat, player 26 isolated')
+   // Measure the last of 25 receivers, including the wait for a simulation tick.
+   const timings=[]
+   for(let i=0;i<20;i++){
+     const dir=i%2?-1:1
+     const pending=new Set(peers)
+     const start=performance.now()
+     for(const peer of peers)peer.measure=players=>{
+       const actor=players.find(p=>p.id===second.id)
+       if(actor?.move&&Math.sign(actor.a)===-dir&&Math.abs(actor.a)<2){
+         pending.delete(peer)
+         if(!pending.size&&timings.length===i)timings.push(performance.now()-start)
+       }
+     }
+     b.post({x:dir,z:0})
+     await until(()=>!pending.size,'turn on all clients')
+   }
+   b.post({x:0,z:0})
+   timings.sort((a,b)=>a-b)
+   console.log(edge?'workerd':'node','20 turns to 25 clients (ms)',{median:Math.round((timings[9]+timings[10])/2),p95:Math.round(timings[18])})
+   if(next){
+     assert.equal(next.players.length,1)
+     assert(!next.packets.some(m=>m.chat==='Room check'))
+   }
+   console.log(edge?'PASS: 25 peers, overflow rejected, admin origin blocked':'PASS: 25 connected peers received movement and chat, player 26 isolated')
  }
- console.log('PASS: pilot access, profile privacy, shared movement/chat, reconnect, launch and pause')
+ console.log(edge?'PASS: Cloudflare pilot access, duplicate rejection, profile privacy, movement, chat and reconnect':'PASS: pilot access, profile privacy, shared movement/chat, reconnect, launch and pause')
 }finally{
  for(const ws of sockets)ws.terminate()
+ bridge?.close()
  server?.kill()
  await deleteApp(app)
 }
