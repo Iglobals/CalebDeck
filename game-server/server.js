@@ -11,7 +11,8 @@ import http from 'node:http'
 import {WebSocketServer} from 'ws'
 import {initializeApp} from 'firebase-admin/app'
 import {getAuth} from 'firebase-admin/auth'
-import {encode,advance} from '../public/assets/caleb-life/world.js'
+import {broadcast} from './snapshots.js'
+import {advance} from '../public/assets/caleb-life/world.js'
 const origin=process.env.DECK_ORIGIN
 if(!origin || new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin || !process.env.FIREBASE_PROJECT_ID)throw Error('Set HTTPS DECK_ORIGIN and FIREBASE_PROJECT_ID')
 const adminOrigin=process.env.ADMIN_ORIGIN
@@ -75,7 +76,7 @@ room.on('connection',(c,checkOnly)=>{
 function join(c,ref){
  let instance=Array.from(rooms).find(group=>group.clients.size<25)
  if(!instance){
-   instance={clients:new Set(),previous:Buffer.alloc(0)}
+   instance={clients:new Set()}
    rooms.add(instance)
  }
  instance.clients.add(c)
@@ -104,6 +105,7 @@ function join(c,ref){
  if(m.walk!==undefined)return c.walkCommand(m.walk,now)
  if(m.ayo!==undefined)return ayo(m,now)
  if(m.action!==undefined)return contact(m,now)
+ if(m.deltas===1)c.deltas=true
  const {x,z,look,chat,emote}=m
  if(Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=1&&Math.abs(z)<=1){
  if((x||z)&&!c.match&&(c.path||c.seat))c.cancelWalk()
@@ -129,13 +131,7 @@ setInterval(()=>{
  }
  players.push(p)
  }
- const packet=Buffer.from(encode(players))
- if(packet.equals(instance.previous) && now-instance.last<2000)continue
- instance.previous=packet
- instance.last=now
- for(const c of instance.clients){
-   if(c.readyState===1 && c.bufferedAmount<65536)c.send(packet)
- }
+ broadcast(instance,players,now)
  }
 },50)
 server.listen(Number(process.env.PORT||3000),process.env.HOST||'0.0.0.0')

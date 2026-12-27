@@ -6,7 +6,7 @@ import WebSocket from 'ws'
 import {spawn} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
-import {decode} from '../../public/assets/caleb-life/world.js'
+import {roster} from '../../public/assets/caleb-life/network.js'
 import {randomUUID} from 'node:crypto'
 
 const projectId='demo-caleb-life'
@@ -41,6 +41,7 @@ function open(account,site=origin){
  const ws=new WebSocket('ws://127.0.0.1:8791/room',{origin:site})
  sockets.push(ws)
  ws.packets=[]
+ const decode=roster()
  ws.on('open',()=>ws.send(account.token))
  ws.on('message',(b,binary)=>{
    if(binary)ws.players=decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
@@ -68,6 +69,7 @@ try{
  await b.wait('onboarding')
  b.post({profile:{nickname:'Tolu',bed:1}})
  const second=await b.wait('id')
+ b.post({deltas:1})
  const hall=(await b.wait('hall')).hall
  assert.equal(hall.beds[1],first.id)
  assert.notEqual(hall.beds.indexOf(second.id),1)
@@ -93,6 +95,30 @@ try{
  await setting.set({live:false})
  assert.equal(await until(()=>live.code,'pause'),4004)
  assert.equal(back.readyState,1)
+ if(process.argv.includes('--full-room')){
+   async function join(index){
+     const peer=open(await identity(true))
+     await peer.wait('onboarding')
+     peer.post({profile:{nickname:'Test'+index,bed:index}})
+     await peer.wait('id')
+     peer.post({deltas:1})
+     return peer
+   }
+   const peers=[b,back,...await Promise.all(Array.from({length:23},(_,i)=>join(i)))]
+   await until(()=>peers.every(p=>p.players?.length===25),'full room')
+   const next=await join(23)
+   await until(()=>next.players?.length===1,'overflow room')
+   const before=b.players.find(p=>p.id===second.id).z
+   b.post({x:0,z:-1})
+   await until(()=>peers.every(p=>p.players.some(v=>v.id===second.id&&v.z<before)),'movement on all clients')
+   b.post({x:0,z:0})
+   b.post({chat:'Room check'})
+   await until(()=>peers.every(p=>p.packets.some(m=>m.chat==='Room check')),'room chat')
+   await delay(250)
+   assert.equal(next.players.length,1)
+   assert(!next.packets.some(m=>m.chat==='Room check'))
+   console.log('PASS: 25 connected peers received movement and chat, player 26 isolated')
+ }
  console.log('PASS: pilot access, profile privacy, shared movement/chat, reconnect, launch and pause')
 }finally{
  for(const ws of sockets)ws.terminate()

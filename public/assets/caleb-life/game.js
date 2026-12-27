@@ -8,7 +8,8 @@ import {campus} from './campus.js'
 import {challenge} from './rush.js'
 import {model,pose,release,stride} from './student.js'
 import {fitting,closeStudio,renderStudio} from './fitting.js'
-import {places,zone,free,advance,decode} from './world.js'
+import {roster,movementSender} from './network.js'
+import {places,zone,free,advance} from './world.js'
 const mobile=matchMedia("(pointer:coarse)").matches
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.05,180),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
 r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;r.shadowMap.enabled=!mobile;r.shadowMap.type=T.PCFSoftShadowMap
@@ -431,12 +432,14 @@ window.addEventListener('message',event=>{
    if(Array.isArray(saved)&&saved.length===4&&saved.every(x=>Number.isInteger(x)&&x>=0&&x<4))look=saved
  }catch{}
  if(!endpoint.startsWith('wss://'))return
+ const receivePlayers=roster()
+ sendMovement=movementSender(send)
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
  ws.onclose=e=>{ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
- let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
+ let m=typeof e.data==='string'?JSON.parse(e.data):{players:receivePlayers(e.data)}
  if(account.receive(m))return
  if(m.work){phone.receive(m.work);return}
  if(m.bags){bags=m.bags;return}
@@ -466,7 +469,7 @@ window.addEventListener('message',event=>{
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
    return
  }
- if(m.id){bags={};phone.reset();if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look});return}
+ if(m.id){bags={};phone.reset();if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look,deltas:1});return}
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);phone.refresh();return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -570,7 +573,7 @@ stick.onpointermove=e=>{
  stick.firstChild.style.transform='translate('+jx*37+'px,'+jz*37+'px)'
 }
 stick.onlostpointercapture=()=>{jx=jz=0;stick.firstChild.style.transform=''}
-let lastSent=0,wasMoving=false,prev=0,stopTime=0
+let sendMovement=movementSender(send),wasMoving=false,prev=0,stopTime=0
 function input(){
  if(ayo.locked()||dialog.open||ws?.readyState!==1||document.hidden)return {x:0,z:0}
  const x=jx+(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0)
@@ -593,8 +596,8 @@ function draw(ms){
  if(!dialog.open)yaw+=dt*1.6*((keys.q||0)-(keys.e||0))
  const cmd=input(),moving=!!(cmd.x||cmd.z)
  if(moving)walking=null
- if(moving!==wasMoving||moving&&ms-lastSent>=60){
-   send(cmd);lastSent=ms
+ sendMovement(cmd,ms)
+ if(moving!==wasMoving){
    if(!moving)stopTime=ms
    wasMoving=moving
  }
