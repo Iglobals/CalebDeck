@@ -1,3 +1,4 @@
+import { checkGameServer } from './checkGameServer';
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
 import { db } from '../services/firebase';
@@ -25,8 +26,13 @@ export function useCalebLife() {
   return { ...state, live: configured && state.enabled };
 }
 
+export async function checkCampus() {
+  if (!configured) throw new Error('Missing secure game server address.');
+  await checkGameServer(endpoint, db.app.options.projectId || '');
+}
+
 export async function changeLaunch(enabled: boolean) {
-  if (enabled && !configured) throw new Error('Game server missing');
+  if (enabled) await checkCampus();
   await runTransaction(db, async transaction => {
     const current = await transaction.get(setting);
     if ((current.data()?.live === true) !== enabled) transaction.set(setting, { live: enabled });

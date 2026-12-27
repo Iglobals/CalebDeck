@@ -85,3 +85,20 @@ Ship work.js alongside server.js and phone.js alongside game.js. Use the same cl
 These are non-redeemable pilot rewards. Each new socket starts with zero coins and a navy backpack. The album, wallet, purchases and messages reset on reconnect. Do not promise durable goods or real value. Before any persistent economy, implement account storage, idempotent transactions and abuse limits.
 
 Verify with two accounts. Accept a request through Phone → Inbox, read a message, and check the badge clears. Use Jobs to walk into New Cafeteria and the Library, taking a photo at each. Verify the album, buy Clay, check the wallet and confirm the other player sees the backpack without receiving balance or history.
+
+## Cloud Run pilot and launch check
+
+Build from the repository root with Docker BuildKit and a reviewed commit.
+
+```sh
+docker build -f game-server/Dockerfile -t caleb-life-room:pilot .
+```
+
+Publish the image to your approved Artifact Registry repository. Use a separate staging service and project first. Cloud Run needs a billing-enabled project. Start with one service instance, a 3600-second request timeout, HTTP/1 WebSocket upgrades and an ingress concurrency limit above the pilot population. Allow headroom for the admin check. Multiple replicas cannot yet share room state. On Cloud Run, long-lived connections incur compute costs and clients reconnect at request timeout. A reconnect currently resets session progress.
+
+Set FIREBASE_PROJECT_ID to the frontend's Firebase project, DECK_ORIGIN to the exact student origin and ADMIN_ORIGIN to the exact admin origin if separate. For production these site origins are https://calebdeck.com and https://admin.calebdeck.com. Never use a wildcard. Keep Cloud Run's injected PORT. Use a dedicated service identity with Firestore read and Firebase Auth user lookup for revocation checks. Avoid service account keys. The browser needs WebSocket ingress without a Cloud Run IAM login prompt. The game verifies Firebase tokens before room admission. Restrict traffic and set rate limits before inviting testers.
+
+1. Confirm GET /healthz returns 204. GET /readyz should return 503 before the first Firestore setting snapshot, then 204 even while the game is paused. A terminal listener failure resets readiness. This is a startup check, not a continuous Firebase availability guarantee.
+2. Configure VITE_CALEB_LIFE_WS on both student and admin builds to the trusted wss:// service host with path /room. Rebuild and redeploy both. Keep the live setting false.
+3. Use Check game server in the admin dashboard. The probe sends no credentials and cannot join a room. It checks the current origin, protocol version, project and Firestore listener initialization. A separate admin origin permits only the probe. Launch repeats the check. Pause skips it. If the game server is unreachable while live, pause using Firestore and check the hosting service.
+4. Confirm two approved pilot users on different devices can sign in, walk together, chat and play Ayo while regular users still see the teaser. Test revocation, reporting procedures and load before expanding access. Test pause and relaunch in staging. See the staging setup and broad release criteria above.

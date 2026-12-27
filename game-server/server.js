@@ -13,16 +13,19 @@ import {getAuth} from 'firebase-admin/auth'
 import {encode,advance} from '../public/assets/caleb-life/world.js'
 const origin=process.env.DECK_ORIGIN
 if(!origin || new URL(origin).protocol!=='https:' || new URL(origin).origin!==origin || !process.env.FIREBASE_PROJECT_ID)throw Error('Set HTTPS DECK_ORIGIN and FIREBASE_PROJECT_ID')
+const adminOrigin=process.env.ADMIN_ORIGIN
+if(adminOrigin&&(new URL(adminOrigin).protocol!=='https:'||new URL(adminOrigin).origin!==adminOrigin))throw Error('Invalid ADMIN_ORIGIN')
 initializeApp({projectId:process.env.FIREBASE_PROJECT_ID})
 const server=http.createServer((req,res)=>{
- res.writeHead(req.url==='/healthz'?204:404)
+ res.writeHead(req.url==='/healthz'?204:req.url==='/readyz'?(gate.ready?204:503):404,{'Cache-Control':'no-store'})
  res.end()
 })
 const rooms=new Set()
 const room=new WebSocketServer({noServer:true,maxPayload:8192})
 server.on('upgrade',(r,s,h)=>{
- if(r.url!='/room'||room.clients.size>=1250||r.headers.origin!==origin)return s.destroy()
- room.handleUpgrade(r,s,h,c=>room.emit('connection',c))
+ const checkOnly=r.headers.origin!==origin
+ if(r.url!='/room'||room.clients.size>=1250||(checkOnly&&(!adminOrigin||r.headers.origin!==adminOrigin)))return s.destroy()
+ room.handleUpgrade(r,s,h,c=>room.emit('connection',c,checkOnly))
 })
 let id=0
 const send=(c,o)=>{if(c.readyState===1&&c.bufferedAmount<65536)c.send(JSON.stringify(o))}
@@ -31,11 +34,11 @@ const gate=launchGate(sessions)
 getFirestore().doc('settings/calebLife').onSnapshot(
   snapshot=>gate.update(snapshot.data()?.live),
   ()=>{
-    gate.update(false)
+    gate.unavailable()
     console.error('Launch status unavailable. Restart after restoring Firestore access.')
   }
 )
-room.on('connection',c=>{
+room.on('connection',(c,checkOnly)=>{
  c.live=true
  c.on('pong',()=>c.live=true)
  c.on('error',()=>c.terminate())
@@ -44,6 +47,12 @@ room.on('connection',c=>{
  c.once('message',async (raw,binary)=>{
    try{
      if(binary)throw Error()
+     if(raw.toString()==='caleb-life:check:v1'){
+       send(c,{service:'caleb-life:v1',project:process.env.FIREBASE_PROJECT_ID,ready:gate.ready})
+       c.close(1000)
+       return
+     }
+     if(checkOnly)return c.close(4003)
      const claims=await getAuth().verifyIdToken(raw.toString(),true)
      if(!gate.allows(claims) || sessions.has(claims.uid))throw Error()
      if(c.readyState!==1)return

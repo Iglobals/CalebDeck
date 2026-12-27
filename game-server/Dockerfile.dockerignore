@@ -1,0 +1,12 @@
+**
+!package.json
+!game-server/
+!game-server/*.js
+game-server/*.test.js
+!game-server/package.json
+!game-server/package-lock.json
+!public/
+!public/assets/
+!public/assets/caleb-life/
+!public/assets/caleb-life/world.js
+!public/assets/caleb-life/routes.js

@@ -1,8 +1,14 @@
 // Only verified Firebase ID token claims reach this gate.
 export function launchGate(sessions) {
-  let live = false
+  let live = false, ready = false
   return {
+    get ready() { return ready },
+    unavailable() {
+      this.update(false)
+      ready = false
+    },
     update(value) {
+      ready = true
       live = value === true
       if (!live) {
         for (const client of sessions.values()) {
