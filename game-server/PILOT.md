@@ -41,3 +41,108 @@ Ship game-server/chat.js alongside server.js and deploy the room first. Its welc
 People searches other guests in the current room. Map previews a location once. Mute only hides messages in the receiving client until reconnect. Chat history is held in memory. Persistent blocks, reporting and moderation still need implementation before public launch.
 
 For staging, join with two different accounts, mute and unmute, exchange messages, walk apart across a location boundary and verify both audiences. Confirm Nearby is disabled with a previous room build.
+
+## Room friends and direct messages
+
+Deploy friends.js alongside chat.js and server.js before the client. The roomFriends welcome flag enables requests. Use People to request, accept, decline, remove or block. A declined, cancelled or removed connection stays closed until reconnect. Block also filters both public audiences between the two connections. These controls do not hide avatar positions.
+
+Accepted friends can message each other and invite each other to a location in the current room. The server routes DMs to the pair and computes the sender's location for each invite. The recipient chooses whether to travel. Messages pass through the room server and are not end-to-end encrypted. Messages, relationships and blocks are temporary. Reconnecting clears them. Durable account blocks, reporting and moderation are required before broad rollout.
+
+Test with three connections. Check both directions of consent, invite from a second location, verify the third client receives no private packets, then block and verify public filtering and disconnect cleanup.
+
+## Ayo at New Cafeteria
+
+Deploy game-server/ayo.js with the room service and public/assets/caleb-life/ayo-ui.js with the game. The welcome flag ayoReady enables the table. Open Ayo directly or travel to New Cafeteria and select Play Ayo from the activity menu. The board uses the Oware Abapa variant, including mandatory feeding and no capture when sweeping a row. A repeated position or 240 moves settles remaining seeds to the players on whose sides they lie. Score 25 to win, or 24 each to draw.
+
+Choose solo practice or invite a confirmed friend in the same room. The inviter takes the first turn. Invitations last 30 seconds, with a ten-second cooldown between sends. Closing the panel preserves the table. Each turn expires after two minutes. Leaving, disconnecting, blocking or removing the other player closes the table. Only completed games appear in recent results, up to five per connection. No currency, account ranking or permanent history is involved.
+
+Check in staging with two connected friends and a bystander. Verify that only the invited player can accept, both players see their own row at the bottom, legal moves change after a turn, the bystander receives no table state, and leaving frees both players for another game.
+
+## Walkable interiors
+
+Ship the client and room service together. Include game-server/walking.js and preserve the relative paths to public/assets/caleb-life/{world,routes}.js in the server image. Serve rooms.js with the updated game assets. Restart the pilot room between sessions since connections and seat reservations are temporary.
+
+From Campus, walk to each of the five destinations and check that manual movement cancels the route. At New Cafeteria, have two friends sit opposite each other through an Ayo invitation. Confirm a third player can watch the avatars without receiving private moves. At David Hall, check that two players can rest on separate bunks and that leaving releases the seats. The room is shared and has no permanent bed assignments.
+
+## David Hall room assignments
+
+This supersedes the shared room behaviour above. Ship game-server/hall.js with the service and the matching game, rooms, social, routes and style assets. Each campus instance has rooms 204 through 210 with four usable lower bunks per room. The server assigns a free bunk on join and releases it on disconnect. From inside David Hall, use My room to switch to a vacant bunk, change shared lighting or open room chat.
+
+Test with three clients in one campus. Have two race for the same vacant bunk in another room. Confirm only one moves, that the other two can still chat locally, and that the winner no longer receives either area or nearby messages from their old room. Exit the building, return and verify the reservation. Disconnect and check the bunk becomes available. The campus roster, movement snapshots and assignments remain campus-wide. These rooms are social spaces with open registration, not private accommodation. Direct messages still follow the existing friend rules.
+
+## Bunk decor
+
+Deploy the updated hall.js and static game assets together. Inside David Hall, choose My room → Decorate my bunk. Changes preview locally until saved. Six fabrics and four shelf settings are cosmetic. The server accepts only codes 0–23 and applies a choice to the sender's current bunk.
+
+A browser remembers a preferred bunk and decoration in local storage. This preference is shared by accounts using the same browser profile and origin. It grants no ownership. Each reconnect requests the saved bed once. If occupied, the new assignment keeps the decor. Clearing browser storage removes the preference. Disconnect releases the bunk. No account records, purchases or Firestore writes are involved.
+
+Verify with two guests that previews remain local, a saved design appears for the roommate and changing bunks clears the previous design. Reload while another guest occupies the preferred bunk to check fallback.
+
+## Student phone and photo assignments
+
+Ship work.js alongside server.js and phone.js alongside game.js. Use the same client and room service release. The new phone opens the inbox, campus tools, photo desk, wallet, album and backpack store. An assignment requires two indoor stops in order. The server checks the player's position, sequence and balance, pays 30 CalebCoins on completion and controls prices and ownership. It does not evaluate photo content. The last six small in-game images remain in browser memory. No camera permission or photo upload is required.
+
+These are non-redeemable pilot rewards. Each new socket starts with zero coins and a navy backpack. The album, wallet, purchases and messages reset on reconnect. Do not promise durable goods or real value. Before any persistent economy, implement account storage, idempotent transactions and abuse limits.
+
+Verify with two accounts. Accept a request through Phone → Inbox, read a message, and check the badge clears. Use Jobs to walk into New Cafeteria and the Library, taking a photo at each. Verify the album, buy Clay, check the wallet and confirm the other player sees the backpack without receiving balance or history.
+
+## Cloud Run pilot and launch check
+
+Build from the repository root with Docker BuildKit and a reviewed commit.
+
+```sh
+docker build -f game-server/Dockerfile -t caleb-life-room:pilot .
+```
+
+Publish the image to your approved Artifact Registry repository. Use a separate staging service and project first. Cloud Run needs a billing-enabled project. Start with one service instance, a 3600-second request timeout, HTTP/1 WebSocket upgrades and an ingress concurrency limit above the pilot population. Allow headroom for the admin check. Multiple replicas cannot yet share room state. On Cloud Run, long-lived connections incur compute costs and clients reconnect at request timeout. A reconnect currently resets session progress.
+
+Set FIREBASE_PROJECT_ID to the frontend's Firebase project, DECK_ORIGIN to the exact student origin and ADMIN_ORIGIN to the exact admin origin if separate. For production these site origins are https://calebdeck.com and https://admin.calebdeck.com. Never use a wildcard. Keep Cloud Run's injected PORT. Use a dedicated service identity with Firestore read and Firebase Auth user lookup for revocation checks. Avoid service account keys. The browser needs WebSocket ingress without a Cloud Run IAM login prompt. The game verifies Firebase tokens before room admission. Restrict traffic and set rate limits before inviting testers.
+
+1. Confirm GET /healthz returns 204. GET /readyz should return 503 before the first Firestore setting snapshot, then 204 even while the game is paused. A terminal listener failure resets readiness. This is a startup check, not a continuous Firebase availability guarantee.
+2. Configure VITE_CALEB_LIFE_WS on both student and admin builds to the trusted wss:// service host with path /room. Rebuild and redeploy both. Keep the live setting false.
+3. Use Check game server in the admin dashboard. The probe sends no credentials and cannot join a room. It checks the current origin, protocol version, project and Firestore listener initialization. A separate admin origin permits only the probe. Launch repeats the check. Pause skips it. If the game server is unreachable while live, pause using Firestore and check the hosting service.
+4. Confirm two approved pilot users on different devices can sign in, walk together, chat and play Ayo while regular users still see the teaser. Test revocation, reporting procedures and load before expanding access. Test pause and relaunch in staging. See the staging setup and broad release criteria above.
+
+## Existing CalebDeck accounts and restricted deployment
+
+Keep the same Firebase project as the connected CalebDeck build. Guests use the existing /api/auth/login flow, which resolves the i-CON identity and returns to /caleb-life. The iframe accepts a token only from its same-origin parent. The server verifies it with Firebase Admin and keys calebLifeProfiles/{uid} exclusively from the verified identity. First entry asks for a public nickname and a virtual David Hall bed preference. Other clients receive display names and temporary room identifiers. Do not copy email, real hostel, auth data or financial balances into game profiles. Treat nickname plus session number as a display label, never as authorization.
+
+The game service now needs Firestore document get, listen, create and update permissions and Auth user lookup. No game profile reads or writes are required from client SDKs. Use a dedicated runtime identity and review IAM carefully since Admin SDK access bypasses Firestore rules. Profile edits use Phone → Settings. A preferred bed is only assigned if available. Choosing another bed in the room is temporary. Appearance and decor are device-local per account, superseding the earlier shared browser preference. Leaving destroys the iframe without signing out. Explicit sign-out requires confirmation and invokes CalebDeck logout. Session goods, chat and photos still reset on reconnect.
+
+For local integration tests, install the locked game-server dependencies, Java compatible with the installed Firebase CLI and the Auth and Firestore emulators. From game-server run:
+
+```sh
+firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "node checks/pilot.mjs"
+```
+
+This uses a disposable demo project with loopback ports 9099, 8787 and 8791. The test creates fake identities and changes the emulator launch flag. Never point it at an actual project.
+
+For Cloud Run, review the merged commit in a clean checkout. Confirm Cloud Run, Cloud Build and Artifact Registry APIs, billing, the regional Docker repository, build permissions and the runtime identity. The operator must have deploy, build, service-account use and ingress configuration permissions. The pilot requires a public TLS transport for browser WebSockets. Every player still needs a verified Firebase ID token and the calebLifePilot custom claim. The dedicated pilot service ignores the public switch and the admin check blocks public launch against it. Keep settings/calebLife.live false.
+
+Set PROJECT_ID, REGION, REGISTRY, ROOM_IDENTITY, DECK_ORIGIN and ADMIN_ORIGIN in an authorized Cloud Shell. Run game-server/ship-pilot.sh to review the plan, then game-server/ship-pilot.sh --deploy only with deployment approval. The script uses the committed files at HEAD, builds a container and deploys only caleb-life-pilot. It does not create IAM roles, enable billing, change login providers, grant tester claims or modify Vercel. Apply the printed VITE_CALEB_LIFE_WS to the intended site and admin build environments and redeploy. Verify the admin check, two separate approved testers, a rejected non-tester and logout. To stop this pilot, remove its frontend endpoint and stop the dedicated service. The public pause switch alone does not disconnect approved testers.
+
+## Movement traffic and full-room checks
+
+Run `node game-server/checks/traffic.mjs` from the repository root. It compares 60 seconds of simulated movement at 20 ticks per second with the previous full-room broadcast. Each of the 25 clients opts in to patches. The check reconstructs the roster and compares it to a full snapshot every tick. With 1, 5, 15 and 25 movers, the measured reductions in movement payload are 93.3%, 77.7%, 38.7% and 0% respectively. One minute of straight movement at 60 fps sends 300 input commands instead of 900. This excludes transport overhead, chat, sign-in and rendering. It does not measure phone frame rate, hosted capacity or billing.
+
+Run the emulator command above with `node checks/pilot.mjs --full-room` inside the quotes for the 26-client check. It fills one room, checks movement and chat on all 25 sockets, then checks that the extra player is isolated. Use only the local demo project.
+
+Deploy the server and static game assets together when possible. Older clients never request patches. Updated clients send deltas=1 with their appearance and accept legacy frames. New connections start with a full snapshot. Membership changes and periodic refreshes replace the roster, and a skipped update forces a full snapshot on the next send to that socket.
+
+## Cloudflare comparison (disabled prototype)
+
+One Durable Object runs the same room.js simulation as Node. There is a single 25-connection pilot room including pending handshakes. Additional connections get HTTP 429. This is unsuitable for a public launch. The room runs 50 ms ticks while occupied and stops ticking when empty. Active sockets prevent hibernation. A restart loses the room and players must reconnect.
+
+Install root and game-server dependencies and put workerd 1.20250906.0 on PATH (or set WORKERD to its absolute path). From game-server run:
+
+```sh
+firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "bash checks/edge.sh"
+```
+
+The script uses loopback ports 8791–8793 and the existing demo emulator ports. LOCAL_BRIDGE only exists in the local Cap'n Proto test configuration. It runs the same pilotProfile verifier against emulators without contacting Vercel. The test times 20 direction changes up to the final receiver on 25 local sockets. This measures tick scheduling and transport on one machine, excluding browser rendering, Internet latency and hosted limits.
+
+Hosted wiring for a later approved test:
+
+* Keep the public launch flag off. The Worker has no public routes, preview URLs or workers.dev endpoint enabled. It accepts only DECK_ORIGIN and only when ENABLED is exactly true. Never set LOCAL_BRIDGE in a deployment.
+* The existing Vercel auth handler requires CALEB_LIFE_EDGE_PILOT=true for POST /api/auth/life-pilot on https://calebdeck.com. This route is disabled by default. It verifies the existing ID token with revocation checking and the calebLifePilot claim on entry and profile saves. It only reads or saves the caller's game preferences. No Firebase service account key belongs on Cloudflare. Do not log tokens. Limit handshake traffic before exposing the Worker.
+* A hosted test needs an approved HTTPS route and a trusted wss:// endpoint ending in /room on the tester build. There is no admin readiness handshake on this prototype. Do not use it for public activation. Disabling the bridge blocks new admissions, while existing connections last until token expiry (at most an hour). End active pilot sessions separately if immediate shutdown is needed.

@@ -25,3 +25,23 @@ test('rollback closes active student connections and leaves testers online', () 
   gate.update(false)
   assert.deepEqual(closed, [4004])
 })
+
+test('waiting and failed listeners are distinct from a healthy paused campus',()=>{
+  const gate=launchGate(new Map())
+  assert.equal(gate.ready,false)
+  gate.update(undefined)
+  assert.equal(gate.ready,true)
+  assert.equal(gate.allows({firebase:{sign_in_provider:'custom'}}),false)
+  gate.update(true)
+  gate.unavailable()
+  assert.equal(gate.ready,false)
+  assert.equal(gate.allows({firebase:{sign_in_provider:'custom'}}),false)
+})
+
+test('pilot deployment stays restricted even if a live flag changes',()=>{
+ const gate=launchGate(new Map(),true)
+ gate.update(true)
+ assert.equal(gate.ready,true)
+ assert.equal(gate.allows({firebase:{sign_in_provider:'custom'}}),false)
+ assert.equal(gate.allows({calebLifePilot:true}),true)
+})

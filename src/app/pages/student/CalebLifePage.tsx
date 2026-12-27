@@ -24,18 +24,44 @@ import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../../config/brand';
 import { auth } from '../../../services/firebase';
 
 function Campus({ live }: { live: boolean }) {
+  const { user, logout } = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   React.useEffect(() => {
     async function receive(e: MessageEvent) {
       const target = frame.current?.contentWindow;
-      if (!target || e.origin !== location.origin || e.source !== target || e.data !== 'life-ready') return;
+      if (!target || e.origin !== location.origin || e.source !== target) return;
+      if (e.data === 'life-exit') {
+        setPlaying(false);
+        return;
+      }
+      if (e.data === 'life-signout') {
+        if (window.confirm('Sign out of CalebDeck on this device? To stay signed in, cancel and choose Leave campus.')) {
+          setPlaying(false);
+          await logout();
+        }
+        return;
+      }
+      if (e.data?.lifeClosed) {
+        setPlaying(false);
+        const messages: Record<number, string> = {
+          4003: 'Check your campus access and close any other game tab.',
+          4004: 'Campus is paused.',
+          4005: 'Setup timed out. Enter campus to try again.',
+          4010: 'Your game profile is unavailable. Try again later.',
+        };
+        setError(messages[e.data.lifeClosed] || 'Unable to enter campus.');
+        return;
+      }
+      if (e.data !== 'life-ready') return;
       try {
-        const token = await auth.currentUser?.getIdToken();
+        const current = auth.currentUser;
+        if (!current || current.uid !== user?.uid) throw new Error();
+        const token = await current.getIdToken();
         if (!token) throw new Error();
-        if (frame.current?.contentWindow === target)
-          target.postMessage({ pilot: true, endpoint, token }, location.origin);
+        if (auth.currentUser === current && frame.current?.contentWindow === target)
+          target.postMessage({ pilot: true, endpoint, token, uid: current.uid }, location.origin);
       } catch {
         setPlaying(false);
         setError('Sign in to CalebDeck again to continue.');
@@ -43,17 +69,17 @@ function Campus({ live }: { live: boolean }) {
     }
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, []);
+  }, [user?.uid, logout]);
   return playing ? (
     <div className="fixed inset-0 z-[9999] flex flex-col bg-slate-950">
-      <button className="text-white p-2" onClick={() => setPlaying(false)}>Exit to CalebDeck</button>
+      <button className="text-white p-2" onClick={() => setPlaying(false)}>Leave campus</button>
       <iframe ref={frame} title="CalebLife campus" className="w-full flex-1 border-0" src="/assets/caleb-life/index.html" />
     </div>
   ) : (
     <div className="mx-auto max-w-3xl p-5">
       <h2 className="text-xl font-bold">{live ? 'Caleb Life' : 'Caleb Life · Student pilot'}</h2>
-      <p className="my-3">Choose your look under Avatar, then walk to the Library. Nearby players can read area chat. Keep personal details private.</p>
-      <button className="rounded-xl bg-violet-700 p-3 text-white" onClick={() => setPlaying(true)}>Enter campus</button>
+      <p className="my-3">Your CalebDeck account is connected. Pick a campus nickname and a virtual bunk on your first visit. Change them under Phone → Settings. Leaving campus keeps you signed in.</p>
+      <button className="rounded-xl bg-violet-700 p-3 text-white" onClick={() => { setError(''); setPlaying(true); }}>Enter campus</button>
       <p role="status">{error}</p>
     </div>
   );
@@ -140,7 +166,7 @@ export default function CalebLifePage() {
             ? <Campus key={user.uid} live />
             : <a className="inline-block bg-amber-300 text-slate-950 rounded-xl p-4 font-bold"
                 href={'/api/auth/login?return_to=' + encodeURIComponent(window.location.origin + '/caleb-life')}>
-                Sign in with i-CON to play
+                Sign in or create your account with i-CON
               </a>}
         </div>
       </div>

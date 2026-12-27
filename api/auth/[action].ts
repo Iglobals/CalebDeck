@@ -1,3 +1,4 @@
+import { pilotProfile } from '../../game-server/edge/profile.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ICAClient } from 'iglobals-auth-client';
 import crypto from 'crypto';
@@ -752,6 +753,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const action = Array.isArray(req.query.action) ? req.query.action[0] : req.query.action;
 
     try {
+        if (action === 'life-pilot') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            if (process.env.CALEB_LIFE_EDGE_PILOT !== 'true') return res.status(404).end();
+            if (req.method !== 'POST') return res.status(405).end();
+            const token = req.headers.authorization?.match(/^Bearer (\S{1,8192})$/)?.[1];
+            if (!token) return res.status(403).end();
+            try {
+                const db = adminDb();
+                const result = await pilotProfile(getAuth(), db, token, req.body);
+                return res.status(result.status).json(result.data ?? {});
+            } catch {
+                return res.status(503).end();
+            }
+        }
         if (action === 'login') return await handleLogin(req, res);
         if (action === 'callback') return await handleCallback(req, res);
         if (action === 'logout') return await handleLogout(req, res);
