@@ -1,3 +1,4 @@
+import {accountUI,playerName} from './account.js'
 import {makePhone} from './phone.js'
 import {interior,fabrics} from './rooms.js'
 import {inside,point,facing} from './world.js'
@@ -226,7 +227,7 @@ const flatOf=player=>hall?Math.floor(hall.beds.indexOf(player)/4):0
 const myRoom=()=>204+flatOf(id)
 const letter=()=> 'ABCD'[hall.beds.indexOf(id)%4]
 let draftStyle=null,bedFrame=""
-const storageKey='calebLife.davidHall.v1'
+let storageKey='calebLife.davidHall.v1',appearanceKey='look'
 function rememberBed(){
  const bed=hall.beds.indexOf(id)
  if(bed<0||!hall.styles)return false
@@ -238,7 +239,7 @@ function rememberBed(){
 function restoreBed(){
  try{
    const saved=JSON.parse(localStorage.getItem(storageKey))
-   if(saved)send({hall:{restore:true,bed:saved.bed,style:saved.style}})
+   if(saved)send({hall:{restore:true,bed:hall.beds.indexOf(id),style:saved.style}})
  }catch{}
 }
 function updateHall(){
@@ -326,7 +327,7 @@ function roomMenu(flat=flatOf(id)){
    const status=document.createElement('small')
    const pos=players.get(guest)?.p
    const here=pos&&inside(pos.x,pos.z)===2
-   status.textContent=mine?(onBed()?'Your bed':'Go to bed'):guest?'Guest '+guest+(here?' · Here':' · Away'):'Move here'
+   status.textContent=mine?(onBed()?'Your bed':'Go to bed'):guest?playerName(guest)+(here?' · Here':' · Away'):'Move here'
    seat.append(status)
  }
  if(flat!==flatOf(id))button('Back to my room',()=>roomMenu())
@@ -400,13 +401,14 @@ function student(look,guest){
  if(guest!==id){
  const c=document.createElement('canvas');c.width=256;c.height=64
  const ctx=c.getContext('2d');ctx.fillStyle='#112249';ctx.beginPath();ctx.roundRect(0,0,256,64,32);ctx.fill()
- ctx.fillStyle='white';ctx.font='bold 32px Arial';ctx.textAlign='center';ctx.fillText('Guest '+guest,128,43)
+ ctx.fillStyle='white';ctx.font='bold 32px Arial';ctx.textAlign='center';ctx.fillText(playerName(guest),128,43,242)
  let tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));tag.scale.set(1.3,.325,1);tag.position.y=3.06;body.add(tag);body.userData.tag=tag
  }
+ rig.alias=playerName(guest)
  return rig
 }
 const players=new Map(),visited=new Set(),keys={},dialog=document.querySelector('dialog'),panel=document.querySelector('section')
-let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=JSON.parse(localStorage.look||'[0,0,0,0]'),timer,area=0
+let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=[0,0,0,0],timer,area=0
 if(look.length===3)look.push(0)
 let intro=true
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
@@ -421,14 +423,21 @@ function connect(){
 }
 window.addEventListener('message',event=>{
  if(event.origin!==location.origin||event.source!==window.parent||!event.data?.pilot||ws?.readyState<2)return
- const {endpoint,token}=event.data
+ const {endpoint,token,uid}=event.data
+ storageKey='calebLife.hall.'+uid
+ appearanceKey='calebLife.look.'+uid
+ try{
+   const saved=JSON.parse(localStorage.getItem(appearanceKey))
+   if(Array.isArray(saved)&&saved.length===4&&saved.every(x=>Number.isInteger(x)&&x>=0&&x<4))look=saved
+ }catch{}
  if(!endpoint.startsWith('wss://'))return
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
- ws.onclose=e=>{ayo.reset(false);if(e.code===4004){$('online').textContent='Paused';toast('Campus is closed for development.');return}if(e.code===4003){$('online').textContent='Access denied';toast('Check your access and close any other game tab.');return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
+ ws.onclose=e=>{ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:decode(e.data)}
+ if(account.receive(m))return
  if(m.work){phone.receive(m.work);return}
  if(m.bags){bags=m.bags;return}
  if(m.ayo){
@@ -465,7 +474,7 @@ window.addEventListener('message',event=>{
  for(let [i,o] of players)if(!m.players.some(p=>p.id===i)){removeStudent(o.body);players.delete(i)}
  for(let p of m.players){
  let o=players.get(p.id)
- if(!o||o.look!==String(p.look)||o.bag!==(bags[p.id]||0)){
+ if(!o||o.alias!==playerName(p.id)||o.look!==String(p.look)||o.bag!==(bags[p.id]||0)){
  if(o)removeStudent(o.body)
  o=student(p.look,p.id);players.set(p.id,o);o.body.position.set(p.x,0,p.z)
  }
@@ -507,7 +516,7 @@ function chat(){socialUI.chat()}
 function avatar(){
  fitting(look,(next,headset)=>{
  if(me)me.phones.visible=headset
- look=next;localStorage.look=JSON.stringify(look);send({look});intro=true
+ look=next;try{localStorage.setItem(appearanceKey,JSON.stringify(look))}catch{};send({look});intro=true
  })
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}
@@ -710,7 +719,9 @@ const socialUI=social({
 })
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
 
+const account=accountUI({menu,panel,dialog,send,toast,avatar})
 const phone=makePhone({
+ settings:account.settings,
  menu,panel,button,icon,dialog,social:socialUI,send,walk,travel,day,toast,
  location:()=>places[area][0],
  capture(){

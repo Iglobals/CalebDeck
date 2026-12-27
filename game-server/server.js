@@ -1,3 +1,4 @@
+import {loadProfile,attachProfile} from './profile.js'
 import {attachWork} from './work.js'
 import {joinHall} from './hall.js'
 import {setupWalking,walkTick} from './walking.js'
@@ -30,7 +31,8 @@ server.on('upgrade',(r,s,h)=>{
 let id=0
 const send=(c,o)=>{if(c.readyState===1&&c.bufferedAmount<65536)c.send(JSON.stringify(o))}
 const sessions=new Map()
-const gate=launchGate(sessions)
+const pilotOnly=process.env.PILOT_ONLY==='true'
+const gate=launchGate(sessions,pilotOnly)
 getFirestore().doc('settings/calebLife').onSnapshot(
   snapshot=>gate.update(snapshot.data()?.live),
   ()=>{
@@ -48,7 +50,7 @@ room.on('connection',(c,checkOnly)=>{
    try{
      if(binary)throw Error()
      if(raw.toString()==='caleb-life:check:v1'){
-       send(c,{service:'caleb-life:v1',project:process.env.FIREBASE_PROJECT_ID,ready:gate.ready})
+       send(c,{service:'caleb-life:v1',project:process.env.FIREBASE_PROJECT_ID,ready:gate.ready,pilotOnly})
        c.close(1000)
        return
      }
@@ -61,11 +63,16 @@ room.on('connection',(c,checkOnly)=>{
      sessions.set(claims.uid,c)
      const expiry=setTimeout(()=>c.close(4001),Math.max(1,claims.exp*1000-Date.now()))
      c.once('close',()=>{sessions.delete(claims.uid);clearTimeout(expiry)})
-     join(c)
+     const ref=getFirestore().collection('calebLifeProfiles').doc(claims.uid)
+     await loadProfile(c,ref,send,profile=>{
+       if(!gate.allows(claims))return c.close(4004)
+       c.profile=profile
+       join(c,ref)
+     }).catch(()=>c.close(4010))
    }catch{c.close(4003)}
  })
 })
-function join(c){
+function join(c,ref){
  let instance=Array.from(rooms).find(group=>group.clients.size<25)
  if(!instance){
    instance={clients:new Set(),previous:Buffer.alloc(0)}
@@ -79,7 +86,8 @@ function join(c){
  c.arrive=index=>send(c,{arrived:index})
  const contact=attachFriends(c,instance,send)
  const ayo=attachAyo(c,instance,send)
- send(c,{id,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
+ send(c,{id,profile:c.profile,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
+ const editProfile=attachProfile(c,instance,ref,send)
  const work=attachWork(c,instance,send)
  const hall=joinHall(c,instance,send)
  let start=0,count=0
@@ -90,6 +98,7 @@ function join(c){
  if(++count>45)return c.close(1008)
  let m;try{m=JSON.parse(b)}catch{return}
  if(!m||typeof m!=='object')return
+ if(m.profile!==undefined)return editProfile(m.profile,now)
  if(m.work!==undefined)return work(m.work,now)
  if(m.hall!==undefined)return hall(m.hall,now)
  if(m.walk!==undefined)return c.walkCommand(m.walk,now)

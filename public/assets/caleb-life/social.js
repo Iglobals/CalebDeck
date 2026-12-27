@@ -1,8 +1,9 @@
+import {playerName} from './account.js'
 import {places,zone,inside} from './world.js'
 import {tones,kits} from './student.js'
 
 const $=id=>document.getElementById(id)
-const name=id=>'Guest '+id
+const name=playerName
 const color=n=>'#'+n.toString(16).padStart(6,'0')
 const clock=new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'})
 function add(parent,tag,cls,text='') {

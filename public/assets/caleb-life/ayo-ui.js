@@ -1,5 +1,6 @@
+import {playerName} from './account.js'
 const $=id=>document.getElementById(id)
-const name=id=>id?'Guest '+id:'Practice bot'
+const name=id=>id?playerName(id):'Practice bot'
 const rules='You play the bottom row. Tap a gold pit to sow its seeds one by one to the right and around, skipping the starting pit. If your last seed makes 2 or 3 in an opponent’s pit, take those seeds and work backwards through consecutive 2s and 3s. No capture can empty their whole row. Feed an empty row if possible. First to 25 wins. At a repeat, 240 turns or no legal move, each side keeps its remaining seeds.'
 function add(parent,tag,cls,text){
   const el=document.createElement(tag)

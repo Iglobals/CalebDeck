@@ -102,3 +102,21 @@ Set FIREBASE_PROJECT_ID to the frontend's Firebase project, DECK_ORIGIN to the e
 2. Configure VITE_CALEB_LIFE_WS on both student and admin builds to the trusted wss:// service host with path /room. Rebuild and redeploy both. Keep the live setting false.
 3. Use Check game server in the admin dashboard. The probe sends no credentials and cannot join a room. It checks the current origin, protocol version, project and Firestore listener initialization. A separate admin origin permits only the probe. Launch repeats the check. Pause skips it. If the game server is unreachable while live, pause using Firestore and check the hosting service.
 4. Confirm two approved pilot users on different devices can sign in, walk together, chat and play Ayo while regular users still see the teaser. Test revocation, reporting procedures and load before expanding access. Test pause and relaunch in staging. See the staging setup and broad release criteria above.
+
+## Existing CalebDeck accounts and restricted deployment
+
+Keep the same Firebase project as the connected CalebDeck build. Guests use the existing /api/auth/login flow, which resolves the i-CON identity and returns to /caleb-life. The iframe accepts a token only from its same-origin parent. The server verifies it with Firebase Admin and keys calebLifeProfiles/{uid} exclusively from the verified identity. First entry asks for a public nickname and a virtual David Hall bed preference. Other clients receive display names and temporary room identifiers. Do not copy email, real hostel, auth data or financial balances into game profiles. Treat nickname plus session number as a display label, never as authorization.
+
+The game service now needs Firestore document get, listen, create and update permissions and Auth user lookup. No game profile reads or writes are required from client SDKs. Use a dedicated runtime identity and review IAM carefully since Admin SDK access bypasses Firestore rules. Profile edits use Phone → Settings. A preferred bed is only assigned if available. Choosing another bed in the room is temporary. Appearance and decor are device-local per account, superseding the earlier shared browser preference. Leaving destroys the iframe without signing out. Explicit sign-out requires confirmation and invokes CalebDeck logout. Session goods, chat and photos still reset on reconnect.
+
+For local integration tests, install the locked game-server dependencies, Java compatible with the installed Firebase CLI and the Auth and Firestore emulators. From game-server run:
+
+```sh
+firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "node checks/pilot.mjs"
+```
+
+This uses a disposable demo project with loopback ports 9099, 8787 and 8791. The test creates fake identities and changes the emulator launch flag. Never point it at an actual project.
+
+For Cloud Run, review the merged commit in a clean checkout. Confirm Cloud Run, Cloud Build and Artifact Registry APIs, billing, the regional Docker repository, build permissions and the runtime identity. The operator must have deploy, build, service-account use and ingress configuration permissions. The pilot requires a public TLS transport for browser WebSockets. Every player still needs a verified Firebase ID token and the calebLifePilot custom claim. The dedicated pilot service ignores the public switch and the admin check blocks public launch against it. Keep settings/calebLife.live false.
+
+Set PROJECT_ID, REGION, REGISTRY, ROOM_IDENTITY, DECK_ORIGIN and ADMIN_ORIGIN in an authorized Cloud Shell. Run game-server/ship-pilot.sh to review the plan, then game-server/ship-pilot.sh --deploy only with deployment approval. The script uses the committed files at HEAD, builds a container and deploys only caleb-life-pilot. It does not create IAM roles, enable billing, change login providers, grant tester claims or modify Vercel. Apply the printed VITE_CALEB_LIFE_WS to the intended site and admin build environments and redeploy. Verify the admin check, two separate approved testers, a rejected non-tester and logout. To stop this pilot, remove its frontend endpoint and stop the dedicated service. The public pause switch alone does not disconnect approved testers.

@@ -20,7 +20,8 @@ export function joinHall(c,instance,send){
    const hall={beds,lights,styles}
    for(const peer of instance.clients)send(peer,{hall})
  }
- assign(beds.indexOf(null))
+ const preferred=c.profile?.bed
+ assign(beds[preferred]===null?preferred:beds.indexOf(null))
  publish()
  c.once('close',()=>{
    beds[c.bunk]=null

@@ -26,6 +26,8 @@ test('admin checks send no credentials and require a matching ready service',asy
  await assert.rejects(check(),/Firestore/)
  reply=JSON.stringify({service,project:'pilot',ready:true})
  closed=false
- await check()
+ assert.equal(await check(),false)
  assert.equal(closed,true)
+ reply=JSON.stringify({service,project:'pilot',ready:true,pilotOnly:true})
+ assert.equal(await check(),true)
 })

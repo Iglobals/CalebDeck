@@ -15,8 +15,8 @@ export function CalebLifeControl() {
     setChecked('');
     setError('');
     try {
-      await checkCampus();
-      setChecked(new Date().toLocaleTimeString());
+      const pilot = await checkCampus();
+      setChecked(new Date().toLocaleTimeString() + (pilot ? ' · Tester-only server' : ''));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Game server check failed.');
     } finally {

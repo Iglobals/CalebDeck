@@ -37,3 +37,11 @@ test('waiting and failed listeners are distinct from a healthy paused campus',()
   assert.equal(gate.ready,false)
   assert.equal(gate.allows({firebase:{sign_in_provider:'custom'}}),false)
 })
+
+test('pilot deployment stays restricted even if a live flag changes',()=>{
+ const gate=launchGate(new Map(),true)
+ gate.update(true)
+ assert.equal(gate.ready,true)
+ assert.equal(gate.allows({firebase:{sign_in_provider:'custom'}}),false)
+ assert.equal(gate.allows({calebLifePilot:true}),true)
+})

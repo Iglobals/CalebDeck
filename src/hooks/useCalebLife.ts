@@ -28,11 +28,11 @@ export function useCalebLife() {
 
 export async function checkCampus() {
   if (!configured) throw new Error('Missing secure game server address.');
-  await checkGameServer(endpoint, db.app.options.projectId || '');
+  return checkGameServer(endpoint, db.app.options.projectId || '');
 }
 
 export async function changeLaunch(enabled: boolean) {
-  if (enabled) await checkCampus();
+  if (enabled && await checkCampus()) throw new Error('The connected server is restricted to approved testers. Keep public access paused.');
   await runTransaction(db, async transaction => {
     const current = await transaction.get(setting);
     if ((current.data()?.live === true) !== enabled) transaction.set(setting, { live: enabled });

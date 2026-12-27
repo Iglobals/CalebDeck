@@ -1,5 +1,5 @@
 // Only verified Firebase ID token claims reach this gate.
-export function launchGate(sessions) {
+export function launchGate(sessions,pilotOnly=false) {
   let live = false, ready = false
   return {
     get ready() { return ready },
@@ -9,7 +9,7 @@ export function launchGate(sessions) {
     },
     update(value) {
       ready = true
-      live = value === true
+      live = !pilotOnly && value === true
       if (!live) {
         for (const client of sessions.values()) {
           if (!client.pilot) client.close(4004, 'Campus paused')

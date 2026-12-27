@@ -375,3 +375,23 @@ dialog:has(.handset) h2{margin:4px 0 19px;letter-spacing:-.6px}
 .handset figcaption{padding:6px 0 10px}
 .prints{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .prints canvas{max-height:24vh;object-fit:cover}
+
+dialog:has(.playerSetup){width:min(94vw,408px);max-height:91dvh;overflow:auto;padding:22px;background:linear-gradient(155deg,#1c3c3d,#101f27 45%);border-radius:24px}
+body:has(.playerSetup) dialog[open]:has(.playerSetup)::backdrop{background:#06171788}
+dialog:has(.playerSetup) h2{margin:4px 0 17px}
+dialog:has(.playerSetup) #close{display:none}
+dialog:has(.playerSetup .signout) #close{display:block}
+.playerSetup .identity{display:flex;gap:12px;align-items:center;margin-bottom:5px}
+.playerSetup .identity span{display:grid;place-items:center;background:#f7cc94;color:#172932;border-radius:15px;width:48px;height:48px;font-size:19px;font-weight:700}
+.playerSetup .identity b{color:#faf5eb;font-size:15px}
+.playerSetup p{font-size:12px;line-height:1.5;color:#b9cdcb;margin:4px 0 0}
+.playerSetup label{display:block;font-size:13px;margin:12px 0 6px}
+.playerSetup input,.playerSetup select{width:100%;border:1px solid #49636c;border-radius:12px;color:#fff;background:#12252c;font:500 16px system-ui;margin-top:7px;padding:12px}
+.playerSetup .beds{display:flex;gap:6px;margin-top:10px}
+.playerSetup .beds button{flex:1;padding:12px 0;font-size:12px}
+.playerSetup .beds [aria-pressed=true]{background:#345e56;border-color:#87d6bc}
+.playerSetup button{font-size:14px;padding:12px}
+.playerSetup .savePlayer{width:100%;background:#f7cc94;color:#14292c;font-weight:650;margin-top:13px}
+.playerSetup .signout{background:transparent;border:0;color:#efa69d}
+.profileError{color:#ffa695;font-size:13px}
+body:has(dialog[open] .playerSetup) footer{visibility:hidden}

@@ -1,3 +1,4 @@
+import {playerName} from './account.js'
 import {places} from './world.js'
 
 const apps=[
@@ -19,7 +20,7 @@ function add(parent,tag,text='',cls=''){
  parent.append(node)
  return node
 }
-export function makePhone({menu,panel,button,icon,dialog,social,send,walk,travel,day,toast,capture,location}){
+export function makePhone({settings,menu,panel,button,icon,dialog,social,send,walk,travel,day,toast,capture,location}){
  let state,photo,view
  const album=[]
  const dock=button('Phone',home,document.querySelector('nav'))
@@ -48,6 +49,7 @@ export function makePhone({menu,panel,button,icon,dialog,social,send,walk,travel
      add(tile,'span',label)
      if(i===1&&social.inbox().alerts)tile.classList.add('unread')
    })
+   button('Settings',settings)
    add(panel,'p','Coins, gear and photos last for this session.')
  }
  function jobs(){
@@ -105,7 +107,7 @@ export function makePhone({menu,panel,button,icon,dialog,social,send,walk,travel
    if(requests)button('Friend requests · '+requests,()=>social.people('Requests')).className='primary'
    if(!threads.length)add(panel,'p','Add someone from People. Once they accept, you can message them and invite them to meet.')
    for(const t of threads){
-     const row=button('Guest '+t.id+(t.unread?'  • New':''),()=>social.chat('direct',t.id))
+     const row=button(playerName(t.id)+(t.unread?'  • New':''),()=>social.chat('direct',t.id))
      row.className='convo'
      add(row,'span',t.preview)
    }
