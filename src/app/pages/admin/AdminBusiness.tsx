@@ -582,7 +582,7 @@ export default function AdminBusiness() {
     <AdminLayout
       title="CalebDeck Business"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Link to="/admin/settings">
             <Button variant="outline" size="sm" className="text-xs font-bold">
               <Settings className="w-3.5 h-3.5 mr-1.5" />
@@ -651,7 +651,7 @@ export default function AdminBusiness() {
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid min-w-0 grid-cols-2 lg:grid-cols-4 gap-4">
         <Card
           className={`p-4 border ${
             isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
@@ -708,9 +708,9 @@ export default function AdminBusiness() {
       </div>
 
       {/* Tabs & Search Toolbar */}
-      <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
+      <div className="flex min-w-0 flex-col md:flex-row gap-3 justify-between items-stretch md:items-center">
         <div
-          className={`inline-flex p-1 rounded-xl border self-start ${
+          className={`inline-flex min-w-0 max-w-full flex-wrap p-1 rounded-xl border self-start ${
             isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200'
           }`}
         >
@@ -736,7 +736,7 @@ export default function AdminBusiness() {
           ))}
         </div>
 
-        <div className="relative w-full md:w-72">
+        <div className="relative min-w-0 w-full md:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
@@ -760,9 +760,9 @@ export default function AdminBusiness() {
 
       {/* TAB 1: VENDORS */}
       {activeTab === 'vendors' && (
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {/* Entitlement Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-1 text-xs font-bold">
             {(
               [
                 { id: 'ALL', label: 'All Vendors' },
@@ -777,7 +777,7 @@ export default function AdminBusiness() {
                 key={chip.id}
                 type="button"
                 onClick={() => setVendorFilter(chip.id)}
-                className={`px-3 py-1.5 rounded-lg whitespace-nowrap border transition-colors ${
+                className={`shrink-0 px-3 py-1.5 rounded-lg whitespace-nowrap border transition-colors ${
                   vendorFilter === chip.id
                     ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-[#7C3AED] dark:text-[#DDD6FE]'
                     : isDark
@@ -791,7 +791,7 @@ export default function AdminBusiness() {
           </div>
 
           {loading ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
@@ -814,7 +814,7 @@ export default function AdminBusiness() {
               </p>
             </Card>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredVendors.map(({ vendor, entitlement }) => {
                 const refs = refsByVendor.get(vendor.id) || 0;
                 const prodCount = prodsByVendor.get(vendor.id) || 0;
@@ -823,7 +823,7 @@ export default function AdminBusiness() {
                 return (
                   <Card
                     key={vendor.id}
-                    className={`p-5 flex flex-col justify-between border transition-all ${
+                    className={`min-w-0 max-w-full p-5 flex flex-col justify-between border transition-all ${
                       !entitlement.isListingActive
                         ? isDark
                           ? 'bg-[#161124]/80 border-red-500/25'
@@ -834,8 +834,8 @@ export default function AdminBusiness() {
                     }`}
                   >
                     <div>
-                      <div className="flex justify-between items-start gap-2 mb-3.5">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex min-w-0 flex-wrap justify-between items-start gap-2 mb-3.5">
+                        <div className="flex flex-1 basis-32 items-center gap-3 min-w-0">
                           <div className="w-11 h-11 rounded-xl bg-muted border border-border flex items-center justify-center overflow-hidden shrink-0">
                             {vendor.imageUrl ? (
                               <img
@@ -849,19 +849,19 @@ export default function AdminBusiness() {
                           </div>
                           <div className="min-w-0">
                             <h3
-                              className="font-black text-base truncate"
+                              className="font-black text-base break-words"
                               style={isDark ? { color: '#FFFFFF' } : undefined}
                             >
                               {vendor.businessName}
                             </h3>
-                            <p className="text-[11px] font-mono text-muted-foreground truncate">
+                            <p className="text-[11px] font-mono text-muted-foreground break-words">
                               {vendor.vendorId} · {vendor.category || 'General'}
                             </p>
                           </div>
                         </div>
 
                         <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider shrink-0 max-w-full break-words ${
                             entitlement.isListingActive
                               ? entitlement.status === 'ACTIVE_PAID'
                                 ? 'bg-[#7C3AED]/20 text-[#7C3AED] dark:text-[#DDD6FE]'
@@ -884,12 +884,12 @@ export default function AdminBusiness() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-muted-foreground font-medium">Entitlement</span>
-                          <span className="font-bold truncate">{entitlement.sourceLabel}</span>
+                          <span className="text-muted-foreground font-medium shrink-0">Entitlement</span>
+                          <span className="min-w-0 font-bold text-right break-words">{entitlement.sourceLabel}</span>
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-muted-foreground font-medium">Valid Thru</span>
-                          <span className="font-semibold">
+                          <span className="text-muted-foreground font-medium shrink-0">Valid Thru</span>
+                          <span className="min-w-0 font-semibold text-right break-words">
                             {entitlement.effectiveEndDate
                               ? formatRecordDate(entitlement.effectiveEndDate)
                               : 'Not activated'}
@@ -897,8 +897,8 @@ export default function AdminBusiness() {
                         </div>
                         {entitlement.paidSubscriptionEndDate && (
                           <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50 text-[11px] text-muted-foreground">
-                            <span>Historical Sub</span>
-                            <span>
+                            <span className="shrink-0">Historical Sub</span>
+                            <span className="min-w-0 text-right break-words">
                               {vendor.subscriptionPlan || 'Plan'} (
                               {formatRecordDate(entitlement.paidSubscriptionEndDate)})
                             </span>
@@ -933,7 +933,7 @@ export default function AdminBusiness() {
                     </div>
 
                     <div
-                      className={`pt-3 border-t flex items-center justify-between gap-1.5 ${
+                      className={`pt-3 border-t flex flex-wrap items-center justify-between gap-2 ${
                         isDark ? 'border-white/10' : 'border-gray-100'
                       }`}
                     >
@@ -941,7 +941,7 @@ export default function AdminBusiness() {
                         type="button"
                         disabled={isGranting}
                         onClick={() => handleGrantFreeListing(vendor)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                        className="inline-flex shrink-0 items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
                         title={`Grant or extend ${commercialConfig.freeListingDurationMonths}-month free listing`}
                       >
                         {isGranting ? (
@@ -952,7 +952,7 @@ export default function AdminBusiness() {
                         <span>+{commercialConfig.freeListingDurationMonths}M Free</span>
                       </button>
 
-                      <div className="flex items-center gap-1">
+                      <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
                         <button
                           type="button"
                           onClick={() =>
@@ -1033,7 +1033,7 @@ export default function AdminBusiness() {
               <p className="font-bold text-sm">No product listings found</p>
             </Card>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div className="grid min-w-0 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {filteredProducts.map((product) => {
                 const vendorActive = activeVendorIdSet.has(product.vendorId);
                 const hidden = !vendorActive || !product.inStock;
@@ -1041,7 +1041,7 @@ export default function AdminBusiness() {
                 return (
                   <Card
                     key={product.id}
-                    className={`overflow-hidden flex flex-col border shadow-xs ${
+                    className={`min-w-0 max-w-full overflow-hidden flex flex-col border shadow-xs ${
                       isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
                     } ${hidden ? 'opacity-65' : ''}`}
                   >
@@ -1077,7 +1077,7 @@ export default function AdminBusiness() {
                       <h4 className="font-bold text-xs sm:text-sm mb-2 line-clamp-2 flex-1">
                         {product.name}
                       </h4>
-                      <div className="flex items-center justify-between mt-auto">
+                      <div className="flex flex-wrap items-center justify-between gap-1 mt-auto">
                         <p className="text-[#7C3AED] dark:text-[#FCD34D] font-black text-sm">
                           ₦{Number(product.price || 0).toLocaleString()}
                         </p>
@@ -1114,7 +1114,7 @@ export default function AdminBusiness() {
       {/* TAB 3: HISTORICAL SUBSCRIPTION & FREE-GRANT LEDGER */}
       {activeTab === 'payments' && (
         <Card
-          className={`p-0 overflow-hidden border ${
+          className={`min-w-0 max-w-full p-0 overflow-hidden border ${
             isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200/90'
           }`}
         >

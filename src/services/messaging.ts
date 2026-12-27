@@ -1,5 +1,6 @@
 import { getToken, onMessage, Messaging } from 'firebase/messaging';
 import { getMessagingInstance, db } from './firebase';
+import { isAdminHost } from '../config/adminHost';
 import { doc, setDoc, arrayUnion, arrayRemove, getDoc } from 'firebase/firestore';
 
 export interface NotificationRequestResult {
@@ -55,7 +56,7 @@ export const DEFAULT_VAPID_KEY = 'BBonlp_UU5DKw0-wD57O3ocIdQE9alzmXev_fYaWqiGk9K
 const getServiceWorkerRegistration = async (): Promise<ServiceWorkerRegistration | undefined> => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return undefined;
     try {
-        const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
+        const registration = await navigator.serviceWorker.register(isAdminHost() ? '/admin-sw.js' : '/firebase-messaging-sw.js', {
             scope: '/',
         });
         // Race ready with a short timeout so registration doesn't hang in restricted contexts

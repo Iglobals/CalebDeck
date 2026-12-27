@@ -24,6 +24,7 @@ import {
   CreditCard,
   History,
   CheckCircle2,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { AdminLayout } from './AdminLayout';
@@ -71,10 +72,12 @@ import {
   DEFAULT_FASHION_BATCH_CONFIG,
 } from '../../../services/fashionBatch';
 import { AdminAnnouncementsCard } from './AdminAnnouncementsCard';
+import { AdminAccessAuditTab } from './AdminAccessAuditTab';
+import { logAdminAction } from '../../../services/adminAuth';
 import { uploadMediaToCloudinary } from '../../../services/cloudinary';
 import { auth } from '../../../services/firebase';
 
-type SettingsTab = 'business' | 'fashion' | 'hostels' | 'banners';
+type SettingsTab = 'business' | 'fashion' | 'hostels' | 'banners' | 'access';
 
 const CLOSED_MESSAGES = {
   global: [
@@ -359,6 +362,14 @@ export default function AdminSettings() {
         isFashionAcceptingOrders: !isFashionAcceptingOrders,
         fashionClosedMessage: fashionMessage.trim() || CLOSED_MESSAGES.fashion[0],
       });
+      void logAdminAction({
+        action: 'FASHION_AVAILABILITY_UPDATED',
+        category: 'SETTINGS',
+        summary: isFashionAcceptingOrders
+          ? 'Paused CalebDeck Fashion store orders.'
+          : 'Opened CalebDeck Fashion store for orders.',
+        target: 'settings/platform',
+      });
       toast.success(
         isFashionAcceptingOrders ? 'CalebDeck Fashion paused.' : 'CalebDeck Fashion is open.'
       );
@@ -377,6 +388,14 @@ export default function AdminSettings() {
     )
       return;
     await updatePlatformSettings({ isFashionComingSoon: !isFashionComingSoon });
+    void logAdminAction({
+      action: 'FASHION_GATE_UPDATED',
+      category: 'SETTINGS',
+      summary: isFashionComingSoon
+        ? 'Removed Coming Soon gate on CalebDeck Fashion.'
+        : 'Enabled Coming Soon gate on CalebDeck Fashion.',
+      target: 'settings/platform',
+    });
     toast.success('Fashion Coming Soon gate updated.');
   };
 
@@ -395,6 +414,12 @@ export default function AdminSettings() {
         fashionDeliveryFee: Math.max(0, Number(fashionFees.fashionDeliveryFee) || 0),
         fashionRatePerDelivery: Math.max(0, Number(fashionFees.fashionRatePerDelivery) || 0),
       });
+      void logAdminAction({
+        action: 'FASHION_HOURS_FEES_UPDATED',
+        category: 'SETTINGS',
+        summary: `Updated Fashion operating hours (${fOpen}:00–${fClose}:00) and campus delivery fee (₦${Math.max(0, Number(fashionFees.fashionDeliveryFee) || 0).toLocaleString()}).`,
+        target: 'settings/platform',
+      });
       toast.success('Fashion hours, message, and campus delivery fee saved.');
     } catch {
       toast.error('Failed to save Fashion settings.');
@@ -404,6 +429,12 @@ export default function AdminSettings() {
   const handleUpdateFashionBatch = async () => {
     try {
       await updatePlatformSettings({ fashionBatchConfig });
+      void logAdminAction({
+        action: 'FASHION_BATCH_SCHEDULE_UPDATED',
+        category: 'SETTINGS',
+        summary: 'Updated weekly CalebDeck Fashion batch delivery schedule.',
+        target: 'settings/platform',
+      });
       toast.success('Weekly Fashion batch schedule saved.');
     } catch {
       toast.error('Failed to update Fashion batch schedule.');
@@ -818,6 +849,11 @@ export default function AdminSettings() {
               label: 'Announcements & Banners',
               icon: <Sparkles className="w-4 h-4" />,
             },
+            {
+              id: 'access',
+              label: 'Admin Access & Activity',
+              icon: <ShieldCheck className="w-4 h-4" />,
+            },
           ] as Array<{ id: SettingsTab; label: string; icon: React.ReactNode }>
         ).map((tab) => (
           <button
@@ -835,6 +871,11 @@ export default function AdminSettings() {
           </button>
         ))}
       </div>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          TAB 5: ADMIN ACCESS (GOOGLE ALLOWLIST) & ACTIVITY AUDIT LOG
+      ═══════════════════════════════════════════════════════════════ */}
+      {activeTab === 'access' && <AdminAccessAuditTab isDark={isDark} />}
 
       {/* ═══════════════════════════════════════════════════════════════
           TAB 1: CALEBDECK BUSINESS COMMERCIAL ENGINE & AUDIT TRAIL
