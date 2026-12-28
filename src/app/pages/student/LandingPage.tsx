@@ -197,7 +197,7 @@ function PublicLandingPage() {
   return (
     <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#0B0813] text-[#110C1D] dark:text-[#FAF8F4] transition-colors duration-300 selection:bg-[#7C3AED] selection:text-white">
       <SEO
-        title="CalebDeck | Fashion, Business Showcase & Gaming Experiences"
+        title="CalebDeck | Streetwear fashion, student businesses and social gaming"
         description="Discover CalebDeck, a product of iGLOBALS Technology Inc. uniting CalebDeck Fashion, CalebDeck Business for student brands, and Caleb Life. Explore what's live today and what we're building next."
         canonical="https://calebdeck.com/"
         keywords="CalebDeck, CalebDeck Fashion, CalebDeck Business, Caleb Life, student brand advertising, CalebDeck digital products, iGLOBALS Technology Inc."

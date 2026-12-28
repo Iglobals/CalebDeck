@@ -48,7 +48,11 @@
             "destination": "/api/fashion-delivery?route=share-meta&id=:id"
         },
         {
-            "source": "/((?!api/|assets/|admin-icons(?:/|$)|admin\\.webmanifest$|admin-sw\\.js$|admin\\.html$|__/auth(?:/|$)|__/firebase/init\\.json$).*)",
+            "source": "/(fashion|business|caleb-life|support|learn-more|terms|privacy|about|contact)",
+            "destination": "/$1.html"
+        },
+        {
+            "source": "/((?:admin(?:/(?:login|setup|monitoring|orders|riders|menu|analytics|history|reviews|directory|settings|seed|mart/inventory|mart/orders|fashion|fashion/orders|calebnet|batches|business|archive))?|rider(?:/(?:login|signup|history|wallet|analytics|batches|batch/[^/]+))?|cafeteria|plate-builder/[^/]+|checkout|order-success|mart|cart|mart/checkout|calebnet|calebnet/status/[^/]+|my-orders|business/(?:dashboard|activate/[^/]+|product/[^/]+)|fashion/(?:checkout|product/[^/]+)|profile|wallet|calebdeck-mart|calebnet-info)?/?)",
             "destination": "/index.html"
         }
     ],
@@ -202,6 +206,15 @@
                 {
                     "key": "X-Robots-Tag",
                     "value": "noindex, nofollow"
+                }
+            ]
+        },
+        {
+            "source": "/((?!api(?:/|$)|assets/|__/|admin-icons/|showcase/|avaters/).*)",
+            "headers": [
+                {
+                    "key": "Vary",
+                    "value": "Accept"
                 }
             ]
         }

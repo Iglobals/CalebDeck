@@ -273,7 +273,7 @@ async function run() {
 
   console.log('4. Testing SEO metadata, JSON-LD validity, sitemap.xml, manifest & Vercel 12-function limit...');
   const indexHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
-  assert.ok(indexHtml.includes('CalebDeck | Fashion, Business Showcase &amp; Gaming Experiences'));
+  assert.ok(indexHtml.includes('CalebDeck | Streetwear fashion, student businesses and social gaming'));
   assert.ok(indexHtml.includes('iGLOBALS Technology Inc.'));
   assert.ok(!indexHtml.includes('CalebDeck Mart'));
   assert.ok(!indexHtml.includes('student data plans'));

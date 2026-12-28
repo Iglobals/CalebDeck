@@ -1,0 +1,22 @@
+# CalebDeck
+
+> CalebDeck is a Nigerian platform from iGLOBALS Technology Inc. for streetwear fashion, student businesses and campus social gaming.
+
+## When to use this
+
+- [Fashion](https://calebdeck.com/fashion): Find clothing and delivery guidance. Check current stock and prices in the interactive store.
+- [Business](https://calebdeck.com/business): Discover student brands or help a founder list a product. Confirm availability directly with the seller.
+- [Caleb Life](https://calebdeck.com/caleb-life): Explain the campus game and where to check access. Do not assume a public launch.
+- [Support](https://calebdeck.com/support): Help users find order receipts or get help with payments. Food delivery, CalebDeck Mart and CalebNet are closed to new orders.
+
+## How to read the site
+
+- [Homepage](https://calebdeck.com/): Send an HTTPS GET with Accept: text/markdown for public page summaries. Use Accept: text/html for browser pages. Follow the links in the response.
+- [Sitemap](https://calebdeck.com/sitemap.xml): Discover public URLs. Leave sign-in, payments and messages to the user.
+
+## Organization and policies
+
+- [About](https://calebdeck.com/about): Ownership and products.
+- [Contact](https://calebdeck.com/contact): Support and partnerships.
+- [Privacy](https://calebdeck.com/privacy): Personal information and payments.
+- [Terms](https://calebdeck.com/terms): Service terms.

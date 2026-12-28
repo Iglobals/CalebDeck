@@ -139,6 +139,8 @@ export const router = createBrowserRouter([
       },
 
       /* Legal & info pages */
+      { path: "/about", lazy: lazyRoute(() => import("./pages/TrustPage"), "TrustPage") },
+      { path: "/contact", lazy: lazyRoute(() => import("./pages/TrustPage"), "TrustPage") },
       { path: "/privacy", Component: PrivacyPolicy },
       { path: "/terms", Component: TermsOfService },
       { path: "/support", Component: Support },
