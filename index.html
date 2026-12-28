@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>CalebDeck | Fashion, Business Showcase &amp; Gaming Experiences</title>
+  <title>CalebDeck | Streetwear fashion, student businesses and social gaming</title>
 
   <!-- Preconnect (max 3 active font origins), LCP Image Preload & Non-Render-Blocking Font Stylesheets -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,14 +36,14 @@
   <meta name="description"
     content="Discover CalebDeck, an evolving digital brand uniting CalebDeck Fashion, CalebDeck Business for student brands, and Caleb Life. Explore what's live today and what we're building next." />
   <meta name="keywords"
-    content="CalebDeck, CalebDeck Fashion, CalebDeck Business, Caleb Life, student brand advertising, CalebDeck digital products, iGLOBALS Technology Inc." />
+    content="CalebDeck, CalebDeck Fashion, CalebDeck Business, Caleb Life, student brand advertising, streetwear fashion, social gaming, iGLOBALS Technology Inc." />
   <meta name="author" content="iGLOBALS Technology Inc." />
 
   <!-- Open Graph (Facebook, WhatsApp, LinkedIn) -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_NG" />
   <meta property="og:url" content="https://calebdeck.com/" />
-  <meta property="og:title" content="CalebDeck | Fashion, Business Showcase &amp; Gaming Experiences" />
+  <meta property="og:title" content="CalebDeck | Streetwear fashion, student businesses and social gaming" />
   <meta property="og:description"
     content="Discover CalebDeck — shop curated pieces on CalebDeck Fashion, showcase student brands on CalebDeck Business, and explore Caleb Life." />
   <meta property="og:image" content="https://calebdeck.com/calebdeck-logo.jpeg" />
@@ -55,7 +55,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@iglobalstechinc" />
   <meta name="twitter:creator" content="@iglobalstechinc" />
-  <meta name="twitter:title" content="CalebDeck | Fashion, Business Showcase &amp; Gaming Experiences" />
+  <meta name="twitter:title" content="CalebDeck | Streetwear fashion, student businesses and social gaming" />
   <meta name="twitter:description"
     content="Discover CalebDeck — shop curated pieces on CalebDeck Fashion, showcase student brands on CalebDeck Business, and explore Caleb Life." />
   <meta name="twitter:image" content="https://calebdeck.com/calebdeck-logo.jpeg" />
@@ -95,6 +95,7 @@
   {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "address": { "@type": "PostalAddress", "addressCountry": "NG" },
     "@id": "https://iglobalstech.com.ng/#organization",
     "name": "iGLOBALS Technology Inc.",
     "url": "https://iglobalstech.com.ng",
@@ -116,16 +117,18 @@
   {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "address": { "@type": "PostalAddress", "addressCountry": "NG" },
     "@id": "https://calebdeck.com/#calebdeck-brand",
     "name": "CalebDeck",
     "url": "https://calebdeck.com",
     "logo": "https://calebdeck.com/calebdeck-logo.jpeg",
+    "contactPoint": { "@type": "ContactPoint", "telephone": "+2348072550635", "contactType": "customer service" },
     "parentOrganization": { "@id": "https://iglobalstech.com.ng/#organization" },
     "sameAs": [
       "https://x.com/iglobalstechinc"
     ],
-    "knowsAbout": ["streetwear fashion", "digital consumer products", "social gaming"],
-    "description": "CalebDeck is a digital consumer brand operating CalebDeck Fashion and the social gaming experience Caleb Life."
+    "knowsAbout": ["streetwear fashion", "student businesses", "social gaming"],
+    "description": "CalebDeck brings together streetwear fashion, student businesses and social gaming."
   }
   </script>
 
@@ -159,22 +162,15 @@
 </head>
 
 <body>
-  <noscript>
-    <main style="max-width: 760px; margin: 40px auto; padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6;">
-      <h1>CalebDeck — Fashion, Business Showcase &amp; Gaming Experiences</h1>
-      <p>
-        CalebDeck is a product of iGLOBALS Technology Inc. Shop curated streetwear on CalebDeck Fashion, showcase student and emerging brands on CalebDeck Business, and explore Caleb Life — our interactive social gaming experience.
-      </p>
-      <nav aria-label="CalebDeck navigation">
-        <a href="/fashion">CalebDeck Fashion</a> |
-        <a href="/business">CalebDeck Business</a> |
-        <a href="/learn-more">Our Journey</a> |
-        <a href="/support">Contact &amp; Support</a>
-      </nav>
-    </main>
-  </noscript>
+  <style>
+    @media (scripting: enabled) { .public-copy { display: none } }
+    @media (scripting: none) { #root > .loading-screen { display: none !important } }
+    .public-copy h1, .public-copy h2 { font-weight: bold; margin: 1em 0 .5em; font-size: 1.4em }
+    .public-copy h1 { font-size: 2em }
+    .public-copy a { text-decoration: underline }
+  </style>
   <div id="root">
-    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #FAF9F6;">
+    <div class="loading-screen" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #FAF9F6;">
       <style>
         .spinner {
           width: 48px;

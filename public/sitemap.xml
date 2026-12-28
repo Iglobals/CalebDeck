@@ -48,4 +48,6 @@
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
+  <url><loc>https://calebdeck.com/about</loc></url>
+  <url><loc>https://calebdeck.com/contact</loc></url>
 </urlset>

@@ -4,7 +4,8 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/public-pages.mjs",
+    "test:public": "node scripts/test-public.mjs",
     "dev": "vite"
   },
   "dependencies": {
