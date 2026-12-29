@@ -412,7 +412,7 @@ function student(look,guest){
 const players=new Map(),visited=new Set(),keys={},dialog=document.querySelector('dialog'),panel=document.querySelector('section')
 let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=[0,0,0,0],timer,area=0
 if(look.length===3)look.push(0)
-let intro=true
+let intro=true,appearanceSync=false,savedDecor=false
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
 function send(o){if(ws?.readyState===1)ws.send(JSON.stringify(o))}
 function removeStudent(body){
@@ -450,12 +450,19 @@ window.addEventListener('message',event=>{
    if(m.ayo.closed)walking=null
    return
  }
+ if(m.appearanceError){toast(m.appearanceError);return}
+ if(m.appearanceSaved){
+   if(m.field==='decor')rememberBed()
+   const item=m.field==='look'?'Look':'Decor'
+   toast(item+(window.parent===window?' saved in this preview':' saved to your Caleb Life profile'))
+   return
+ }
  if(m.decorSaved){toast(rememberBed()?'Decor saved on this device':'Decor applied for this session');return}
  if(m.hall){
    const first=!hall
    const previous=hall?.beds.indexOf(id)
    hall=m.hall
-   if(first&&hall.styles)restoreBed()
+   if(first&&hall.styles&&!savedDecor)restoreBed()
    if(!first&&previous!==hall.beds.indexOf(id)&&indoors===2)rememberBed()
    const start=flatOf(id)*4
    hasRoommates=hall.beds.slice(start,start+4).some(guest=>guest&&guest!==id)
@@ -470,7 +477,16 @@ window.addEventListener('message',event=>{
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
    return
  }
- if(m.id){bags={};phone.reset();if(draftStyle!==null)dialog.close();hall=null;compatible=m.interiors===true;walking=null;ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true);id=m.id;send({look,deltas:1});return}
+ if(m.id){
+   bags={};phone.reset()
+   if(draftStyle!==null)dialog.close()
+   hall=null;compatible=m.interiors===true;walking=null
+   ayo.reset(m.ayoReady===true);socialUI.reset(m.nearbyChat===true,m.roomFriends===true)
+   appearanceSync=m.appearanceSync===true
+   if(m.profile?.look)look=m.profile.look
+   savedDecor=Number.isInteger(m.profile?.decor)
+   id=m.id;send({look,deltas:1});return
+ }
  if(m.direct||m.contact||m.socialError){socialUI.contact(m);phone.refresh();return}
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
@@ -523,7 +539,7 @@ function chat(){socialUI.chat()}
 function avatar(){
  fitting(look,(next,headset)=>{
  if(me)me.phones.visible=headset
- look=next;try{localStorage.setItem(appearanceKey,JSON.stringify(look))}catch{};send({look});intro=true
+ look=next;try{localStorage.setItem(appearanceKey,JSON.stringify(look))}catch{};send({look,saveLook:appearanceSync});intro=true
  })
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}

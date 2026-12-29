@@ -1,4 +1,4 @@
-import {preferences} from '../profile.js'
+import {savedProfile} from '../profile.js'
 
 // The caller supplies only a Firebase ID token and (on save) game preferences.
 // User identity, revocation, pilot access and expiry are checked on every call.
@@ -9,9 +9,9 @@ export async function pilotProfile(auth,db,token,body){
  const ref=db.collection('calebLifeProfiles').doc(claims.uid)
  let profile
  if(body?.profile!==undefined){
-   profile=preferences(body.profile)
+   profile=savedProfile(body.profile)
    if(!profile)return {status:400}
    await ref.set(profile)
- }else profile=preferences((await ref.get()).data())
+ }else profile=savedProfile((await ref.get()).data())
  return {status:200,data:{uid:claims.uid,exp:claims.exp,profile}}
 }

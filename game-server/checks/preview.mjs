@@ -2,7 +2,7 @@
 import http from 'node:http'
 import {readFileSync,readdirSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
-import {loadProfile,preferences} from '../profile.js'
+import {loadProfile,savedProfile} from '../profile.js'
 import {enter,tick} from '../room.js'
 
 const host=process.env.CODEX_PREVIEW_HOST
@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{
     content=content.replace("if(window.parent!==window)window.parent.postMessage('life-ready',location.origin)",
       "window.postMessage({pilot:true,endpoint:location.origin.replace('http','ws')+'/room',token:localStorage.demoIdentity||'null',uid:'preview'},location.origin)")
       .replace("if(!endpoint.startsWith('wss://'))return","if(endpoint!==location.origin.replace('http','ws')+'/room')return")
-      .replace('if(account.receive(m))return','if(m.profileSaved||m.profile)localStorage.demoIdentity=JSON.stringify(m.profileSaved||m.profile);if(account.receive(m))return')
+      .replace('if(account.receive(m))return','if(m.profileSaved||m.appearanceSaved||m.profile)localStorage.demoIdentity=JSON.stringify(m.profileSaved||m.appearanceSaved||m.profile);if(account.receive(m))return')
   }
   res.writeHead(200,{'Content-Type':({'js':'text/javascript','css':'text/css','svg':'image/svg+xml','html':'text/html'})[name.split('.').pop()]+'; charset=utf-8',
     'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' "+(host?'wss://'+host:'ws://127.0.0.1:'+port)+"; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"})
@@ -40,7 +40,7 @@ server.on('upgrade',(req,socket,head)=>{
    c.once('message',raw=>{
      clearTimeout(timeout)
      let saved
-     try{saved=preferences(JSON.parse(raw.toString()))}catch{}
+     try{saved=savedProfile(JSON.parse(raw.toString()))}catch{}
      const ref={get:async()=>({data:()=>saved}),set:async data=>{saved=data}}
      loadProfile(c,ref,send,profile=>{
        c.profile=profile
