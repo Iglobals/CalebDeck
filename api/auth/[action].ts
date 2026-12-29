@@ -1,3 +1,4 @@
+import { manageLifeTester } from '../../server/life-tester.js';
 import { pilotProfile } from '../../game-server/edge/profile.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ICAClient } from 'iglobals-auth-client';
@@ -753,6 +754,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const action = Array.isArray(req.query.action) ? req.query.action[0] : req.query.action;
 
     try {
+        if (action === 'admin-life-tester') {
+            res.setHeader('Cache-Control', 'private, no-store');
+            if (req.method !== 'POST') return res.status(405).end();
+            const admin = await verifyAdmin(req);
+            if (!admin) return res.status(403).json({ error: 'Admin access required.' });
+            const result = await manageLifeTester(getAuth(), req.body, async (operation: string, uid: string) => {
+                await recordAdminActivity(adminDb(), {
+                    actorUid: admin.uid, actorEmail: admin.email, actorName: admin.name,
+                    category: 'SETTINGS', action: 'LIFE_TESTER_' + operation.toUpperCase(),
+                    summary: 'Caleb Life tester access · ' + operation, target: uid, ...getRequestMeta(req),
+                });
+            });
+            return res.status(result.status).json(result.data);
+        }
         if (action === 'life-pilot') {
             res.setHeader('Cache-Control', 'private, no-store');
             if (process.env.CALEB_LIFE_EDGE_PILOT !== 'true') return res.status(404).end();
