@@ -146,3 +146,9 @@ Hosted wiring for a later approved test:
 * Keep the public launch flag off. The Worker has no public routes, preview URLs or workers.dev endpoint enabled. It accepts only DECK_ORIGIN and only when ENABLED is exactly true. Never set LOCAL_BRIDGE in a deployment.
 * The existing Vercel auth handler requires CALEB_LIFE_EDGE_PILOT=true for POST /api/auth/life-pilot on https://calebdeck.com. This route is disabled by default. It verifies the existing ID token with revocation checking and the calebLifePilot claim on entry and profile saves. It only reads or saves the caller's game preferences. No Firebase service account key belongs on Cloudflare. Do not log tokens. Limit handshake traffic before exposing the Worker.
 * A hosted test needs an approved HTTPS route and a trusted wss:// endpoint ending in /room on the tester build. There is no admin readiness handshake on this prototype. Do not use it for public activation. Disabling the bridge blocks new admissions, while existing connections last until token expiry (at most an hour). End active pilot sessions separately if immediate shutdown is needed.
+
+### Cafeteria Cup playtest
+
+Start the disposable development server with `node game-server/checks/preview.mjs` and visit http://127.0.0.1:3000/ on the same machine. Only use this mode on loopback or an owner-only cloud preview. It uses the same room simulation with a browser-local demo nickname and bunk, with no production sign-in. Never deploy the development server to a public host.
+
+Tap Ayo to walk to New Cafeteria. Beat Tomi (6 seeds), Kola (12) and Zainab (25) to earn 10, 20 and 30 CalebCoins. Each opponent pays once per session. Replays are free. Spend coins in Phone → Store. Session coins, purchases and Cup progress reset when disconnected. Friend matches retain the 25-seed rules and do not pay out.

@@ -67,3 +67,30 @@ test('winning capture ends at 25 and an unfeedable row settles the remainder',()
  assert.deepEqual(draw.score,[24,24])
  assert.equal(draw.end,'Remaining seeds collected')
 })
+
+test('Cup progression requires winning, rejects forged levels and pays once per opponent',async()=>{
+  const {attachWork}=await import('./work.js')
+  const c=Object.assign(new EventEmitter(),{p:{id:1},readyState:1})
+  const room={clients:new Set([c])}
+  const send=(_,data)=>Object.assign(c,data)
+  const act=attachAyo(c,room,send)
+  const shop=attachWork(c,room,send)
+  for(const level of [1,2,3,-1,'0',.5]){
+    act({ayo:'practice',level})
+    assert.ok(c.ayo.error)
+    assert.ok(!c.match)
+  }
+  for(const [level,total] of [[0,10],[0,10],[1,30],[2,60]]){
+    act({ayo:'practice',level,reward:999})
+    const g=c.match.g
+    g.pits=[8,0,0,0,0,1,1,0,0,0,0,1]
+    g.score=[c.ayo.opponent.target-2,0]
+    act({ayo:'play',number:c.ayo.number,ply:0,pit:5})
+    assert.equal(c.match,null)
+    assert.equal(c.work.balance,total)
+  }
+  assert.equal(c.work.history.length,3)
+  shop(3,500)
+  assert.equal(c.work.balance,0)
+  assert.equal(c.bag,3)
+})

@@ -109,6 +109,18 @@ try{
  await until(()=>a.code,'leave')
  const back=open(pilot)
  assert.deepEqual((await back.wait('id')).profile,{nickname:'Kemi22',bed:12})
+ back.post({walk:'table'})
+ await until(()=>back.packets.some(p=>[11,12].includes(p.arrived)),'Ayo bench')
+ back.post({ayo:'practice',level:0})
+ const round=(await back.wait('ayo')).ayo
+ assert.equal(round.opponent.target,6)
+ back.post({ayo:'play',number:round.number,ply:0,pit:0})
+ await until(()=>back.packets.some(p=>p.ayo?.ply===2),'opponent response')
+ back.post({ayo:'leave',number:round.number})
+ await until(()=>back.packets.some(p=>p.ayo?.closed),'leave practice')
+ back.post({walk:0})
+ await until(()=>back.packets.some(p=>p.arrived===0),'return to gate')
+ console.log('PASS: walk to café, start cup, opponent response and leave')
  if(!edge){
    await setting.set({live:true})
    await delay(400)

@@ -373,7 +373,8 @@ function animateClassmates(t,dt){
      [[-2.63,2.88,0,false],[3.95,5.84,0,false]]
    if(indoors===3&&ayo.practice()&&![...players.values()].some(r=>r!==me&&r.p.emote==='Sit'&&inside(r.p.x,r.p.z)===3)){
      const seat=me.p.z>5?2:-2
-     spots[2]=[seat,6,seat===2?pi/2:-pi/2,true]
+     const rival=2-(ayo.level()??0)
+     spots[rival]=[seat,6,seat===2?pi/2:-pi/2,true]
    }
    const spot=spots[i]
    o.body.visible=!!spot

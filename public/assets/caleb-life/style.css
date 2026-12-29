@@ -395,3 +395,15 @@ dialog:has(.playerSetup .signout) #close{display:block}
 .playerSetup .signout{background:transparent;border:0;color:#efa69d}
 .profileError{color:#ffa695;font-size:13px}
 body:has(dialog[open] .playerSetup) footer{visibility:hidden}
+.cupList{display:grid;gap:7px}
+.cupList button{display:grid;grid-template-columns:32px 1fr auto;text-align:left;align-items:center;padding:11px 14px;gap:7px;border:1px solid #ffffff16}
+.cupList span{font:italic 22px Georgia}
+.cupList small{display:block;font-size:12px;font-weight:500;margin-top:3px}
+.cupList .cupNext{background:#ffdb8a;color:#282012}
+.cupList .cupLocked{background:#17292b;color:#99afad;opacity:1}
+.cupList .cupWon{color:#a2f2cd}
+.cupPrize{color:#ffd372;text-align:center;font-weight:bold}
+.cupList strong{font:650 17px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+.cupList :is(small,strong,b){color:inherit;letter-spacing:0}
+.cupList .cupNext b{border-radius:18px;padding:6px 9px;background:#422511;color:#ffe1a3}
+.ayoBoard button.pickup{outline:2px solid #8ef0cb;outline-offset:1px}
