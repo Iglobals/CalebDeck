@@ -207,3 +207,15 @@ Hosted wiring for a later approved test:
 Start the disposable development server with `node game-server/checks/preview.mjs` and visit http://127.0.0.1:3000/ on the same machine. Only use this mode on loopback or an owner-only cloud preview. It uses the same room simulation with a browser-local demo nickname and bunk, with no production sign-in. Never deploy the development server to a public host.
 
 Tap Ayo to walk to New Cafeteria. Beat Tomi (6 seeds), Kola (12) and Zainab (25) to earn 10, 20 and 30 CalebCoins. Each opponent pays once per session. Replays are free. Spend coins in Phone → Store. Session coins, purchases and Cup progress reset when disconnected. Friend matches retain the 25-seed rules and do not pay out.
+
+### Dashboard tester access
+
+Use Admin → Caleb Life → Private testers. Check the exact email of an existing CalebDeck account, verify the person is an approved participant and confirm the change. Only active accounts with a verified email can receive access. A verified email alone does not confirm enrolment. Testers should sign out and back in after approval. Removing a tester blocks new private sessions, but an existing connection can last up to an hour.
+
+The dashboard uses POST /api/auth/admin-life-tester with the existing verified admin session. The backend requires Auth lookup and update permissions and writes requests and confirmations to the admin activity log. If a request has no confirmation, check the account again before retrying. Serialize changes with any other custom claim writers. No changes to the public switch or game hosting are made here.
+
+From game-server with both dependency trees installed, run the real API handler against disposable Firebase accounts using
+```sh
+npx -y firebase-tools@latest emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "cd .. && node scripts/test-life-admin.mjs"
+```
+From the repository root run `node game-server/checks/admin.cjs` with Playwright and Chromium available for the isolated UI test.

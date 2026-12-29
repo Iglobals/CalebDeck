@@ -1,3 +1,4 @@
+import { LifeTesters } from './LifeTesters';
 import React, { useState } from 'react';
 import { Link } from 'react-router';
 import { Gamepad2 } from 'lucide-react';
@@ -73,6 +74,7 @@ export function CalebLifeControl() {
           </span>
         </button>
       </div>
+      <LifeTesters />
     </section>
   );
 }

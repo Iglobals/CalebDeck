@@ -118,3 +118,13 @@ export async function logAdminAction(payload: {
     // Non-blocking audit call
   }
 }
+
+export interface LifeTester {
+  uid: string;
+  approved: boolean;
+  eligible: boolean;
+}
+
+export function manageLifeTester(email: string, operation: 'lookup' | 'grant' | 'remove', uid?: string) {
+  return postAdminAuth<LifeTester>('admin-life-tester', { email, operation, uid });
+}
