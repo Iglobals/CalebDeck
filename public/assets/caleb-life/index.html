@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CalebLife • Play Your Campus</title><link rel="icon" href="data:,">
-<link rel=stylesheet href=style.css><link rel=stylesheet href=hud.css><link rel=stylesheet href=phone.css>
+<link rel=stylesheet href=style.css><link rel=stylesheet href=hud.css><link rel=stylesheet href=phone.css><link rel=stylesheet href=camera.css>
 <div id=studio hidden></div><canvas id=game></canvas>
 <header>
   <div class="statusBar">
@@ -18,7 +18,12 @@
     <button id="radar" aria-label="Open campus map"><canvas id="mini" width="300" height="250"></canvas></button>
     <button id="where"><span id="place">Main Gate</span><span id="online">Connecting…</span></button>
   </div>
-  <button id="help" aria-label="Help">?</button>
+  <div class="utilities">
+    <button id="openCamera" aria-label="Campus camera" title="Campus camera">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button id="help" aria-label="Help">?</button>
+  </div>
 </header>
 <button id=quest><small>DISCOVERY</small><div id=goal>Visit the Library</div><progress id=bar max=5 value=0></progress> <b id=score>0/5</b></button>
 <button id="exitRoom">← Exit</button><button id="interact" hidden></button><button id="activities">Campus</button>
@@ -28,5 +33,22 @@
 <button id="guide" hidden title="Cancel walking directions"></button>
 <footer><div id=tips>W A S D &nbsp; Move　 •　 Shift &nbsp; Run　 •　 Drag &nbsp; Look</div><div class="shortcuts"><nav aria-label="Campus shortcuts"></nav><button id="phone" aria-label="Phone"><span class="phoneMini" aria-hidden="true"></span></button></div></footer>
 <dialog aria-labelledby="menuTitle"><button id=close aria-label="Close">×</button><h2 id="menuTitle"></h2><section></section></dialog>
+<div id="viewfinder" hidden>
+  <div class="shotHead">
+    <button id="closeCamera" aria-label="Close camera">×</button>
+    <div id="shotPlace"></div>
+    <button id="shotZoom" aria-label="Change zoom">1×</button>
+  </div>
+  <div class="shotControls">
+    <div id="shotStatus" role="status"></div>
+    <div id="shotTones" role="group" aria-label="Photo lighting"></div>
+    <div id="shotBar">
+      <button id="openAlbum" aria-label="Open album"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l6-6 5 5 3-3 4 4"/><circle cx="16" cy="9" r="1"/></svg><canvas id="lastShot" width="96" height="96" hidden></canvas></button>
+      <button id="takeShot" aria-label="Take snapshot"></button>
+      <div class="camWordmark">CALEB<br>LIFE</div>
+    </div>
+    <div id="shotPoses" role="group" aria-label="Photo pose"></div>
+  </div>
+</div>
 <div id=toast></div>
 <script src=three.js></script><script type=module src=game.js></script></html>

@@ -20,6 +20,7 @@ export function joinHall(c,instance,send){
    const hall={beds,lights,styles}
    for(const peer of instance.clients)send(peer,{hall})
  }
+ c.style=c.profile?.decor??null
  const preferred=c.profile?.bed
  assign(beds[preferred]===null?preferred:beds.indexOf(null))
  publish()
@@ -31,7 +32,7 @@ export function joinHall(c,instance,send){
  return (action,now)=>{
    // Only allow a single preference restore before the first hall action.
    if(action?.restore===true){
-     if(restored||c.path||c.match||c.seat||inside(c.p.x,c.p.z))return
+     if(c.profile?.decor!==undefined||restored||c.path||c.match||c.seat||inside(c.p.x,c.p.z))return
      restored=true
      const {bed,style}=action
      if(!Number.isInteger(bed)||bed<0||bed>=beds.length)return
@@ -48,7 +49,8 @@ export function joinHall(c,instance,send){
    if(Number.isInteger(action?.style)&&action.style>=0&&action.style<24){
      styles[c.bunk]=c.style=action.style
      publish()
-     send(c,{decorSaved:true})
+     if(c.saveDecor)c.saveDecor(c.style,now)
+     else send(c,{decorSaved:true})
      return
    }
    if(action==='light'){

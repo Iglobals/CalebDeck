@@ -8,10 +8,24 @@ export function preferences(data) {
   return {nickname,bed}
 }
 
+export function validLook(value) {
+  return Array.isArray(value)&&value.length===4&&value.every(n=>Number.isInteger(n)&&n>=0&&n<4)
+}
+
+// Older documents contain just the onboarding preferences. Ignore malformed
+// optional fields independently, without sending the player through setup again.
+export function savedProfile(data) {
+  const next=preferences(data)
+  if(!next)return null
+  if(validLook(data.look))next.look=[...data.look]
+  if(Number.isInteger(data.decor)&&data.decor>=0&&data.decor<24)next.decor=data.decor
+  return next
+}
+
 export async function loadProfile(c,ref,send,enter) {
   const saved=(await ref.get()).data()
   if(c.readyState!==1)return
-  const profile=preferences(saved)
+  const profile=savedProfile(saved)
   if(profile){
     enter(profile)
     return
@@ -41,21 +55,33 @@ export function attachProfile(c,room,ref,send){
   }
   announce()
   c.once('close',announce)
-  let pending=false,last=-Infinity
-  return async (data,now)=>{
-    const next=preferences(data)
-    if(!next)return send(c,{profileError:'Choose another nickname and a valid bunk.'})
-    if(pending||now-last<3000)return send(c,{profileError:'Wait a few seconds before saving again.'})
-    last=now
+  let pending=false
+  const last=new Map()
+  // Serialize writes to this small game-only document. Movement, joining,
+  // trying on clothing and previewing a duvet must never write to Firestore.
+  async function save(patch,key,now){
+    const fail=reason=>send(c,key==='profile'?{profileError:reason}:{appearanceError:reason})
+    if(pending||now-(last.get(key)??-Infinity)<3000)return fail('Wait a few seconds and save again.')
+    last.set(key,now)
     pending=true
+    const next=savedProfile({...c.profile,...patch})
     try{
       await ref.set(next)
       if(c.readyState!==1)return
       c.profile=next
-      announce()
-      send(c,{profileSaved:next})
+      if(key==='profile'){
+        announce()
+        send(c,{profileSaved:next})
+      }else send(c,{appearanceSaved:next,field:key})
     }catch{
-      send(c,{profileError:'Could not save. Try again.'})
+      fail('Could not save to your profile. Try again.')
     }finally{pending=false}
+  }
+  c.saveLook=(look,now)=>validLook(look)&&save({look},'look',now)
+  c.saveDecor=(decor,now)=>Number.isInteger(decor)&&decor>=0&&decor<24&&save({decor},'decor',now)
+  return (data,now)=>{
+    const next=preferences(data)
+    if(!next)return send(c,{profileError:'Choose another nickname and a valid bunk.'})
+    return save(next,'profile',now)
   }
 }

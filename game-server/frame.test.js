@@ -24,10 +24,15 @@ test('CalebDeck can embed the game, while other origins cannot',()=>{
 })
 
 test('unversioned game files revalidate without changing other asset caching',()=>{
-  for(const file of ['index.html','game.js','phone.js','phone.css','hud.css','campus-dusk.svg']){
+  for(const file of ['index.html','game.js','phone.js','phone.css','hud.css','camera-mode.js','daylight.js','camera.css','campus-dusk.svg']){
     const path='/assets/caleb-life/'+file
     assert.deepEqual(values(path,'Cache-Control'),['public, max-age=0, must-revalidate'])
     assert.ok(read('public'+path))
   }
   assert.deepEqual(values('/assets/app-123.js','Cache-Control'),['public, max-age=31536000, immutable'])
+})
+
+test('lighting follows the study day without changing its clock',async()=>{
+  const {timeOfDay}=await import('../public/assets/caleb-life/daylight.js')
+  assert.deepEqual([8,15,16,17,18].map(timeOfDay),[0,0,1,1,2])
 })
