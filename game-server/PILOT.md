@@ -90,6 +90,14 @@ To check the interface locally, start the disposable preview described below. Wi
 
 Verify with two accounts. Accept a request through Phone → Inbox, read a message, and check the badge clears. Use Jobs to walk into New Cafeteria and the Library, taking a photo at each. Verify the album, buy Clay, check the wallet and confirm the other player sees the backpack without receiving balance or history.
 
+### Campus camera
+
+The camera button beside Help and the shortcut inside Phone → Album open the same viewfinder. Drag to turn, choose a pose and try the zoom and lighting controls. The outdoor sky follows your study day, with golden hour at 16:00 and blue hour at 18:00. Photo lighting and poses are local previews. Closing the camera restores your view without advancing the clock.
+
+The shutter stores a local snapshot in the six-image session album. Select Download to keep a JPEG on your device. No camera permission, photo uploads or server rewards are involved in personal shots. The photographer assignment still uses Take photo at the two assigned locations. Both capture paths hide player name tags.
+
+With the disposable server running, use `node game-server/checks/camera.cjs` with the same Playwright setup as the phone test. It checks portrait and landscape controls, photo export, a look saved across reload, a fresh album after reconnect and David Hall decoration. The separate Firebase emulator check exercises both room servers with two authenticated profiles and verifies isolation and restore on reconnect.
+
 ## Cloud Run pilot and launch check
 
 Build from the repository root with Docker BuildKit and a reviewed commit.

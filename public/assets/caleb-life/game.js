@@ -1,3 +1,5 @@
+import {makeCamera} from './camera-mode.js'
+import {daylight,timeOfDay} from './daylight.js'
 import {accountUI,playerName} from './account.js'
 import {makePhone} from './phone.js'
 import {interior,fabrics} from './rooms.js'
@@ -14,21 +16,14 @@ const mobile=matchMedia("(pointer:coarse)").matches
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.05,180),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
 r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;r.shadowMap.enabled=!mobile;r.shadowMap.type=T.PCFSoftShadowMap
 // Sky and static ground shading work without a mobile shadow-map pass.
-const sky=document.createElement('canvas')
-sky.width=4;sky.height=256
-const skyCtx=sky.getContext('2d'),skyGradient=skyCtx.createLinearGradient(0,0,0,256)
-skyGradient.addColorStop(0,'#439fed')
-skyGradient.addColorStop(.38,'#b6e6ff')
-skyGradient.addColorStop(.62,'#fff1d5')
-skyCtx.fillStyle=skyGradient;skyCtx.fillRect(0,0,4,256)
-scene.background=new T.CanvasTexture(sky)
-scene.background.colorSpace=T.SRGBColorSpace
 scene.fog=new T.FogExp2(0xf5eedf,.014)
 const sun=new T.DirectionalLight(0xffe2b8,2.28)
 sun.position.set(-24,38,20);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-36,right:36,bottom:-36,top:36,far:100})
 sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.024
-scene.add(sun,new T.HemisphereLight(0xeef7ff,0xffdfd1,1.86))
+const fill=new T.HemisphereLight(0xeef7ff,0xffdfd1,1.86)
+scene.add(sun,fill)
+const panes=[]
 const cube=new T.BoxGeometry(),orb=new T.DodecahedronGeometry(.5,0),post=new T.CylinderGeometry(.42,.5,1,10),roof=new T.ConeGeometry(.71,1,4).rotateY(Math.PI/4),pi=Math.PI
 const mats=new Map()
 function mesh(parent,g,c,x,y,z,w,h,d){
@@ -114,7 +109,8 @@ function building(x,z,a,name,w,floors){
  b(white,0,y+3.32,-5.6,w+.5,.26,11.8)
  for(let k=-6;k<=6;k+=2){
  b(white,k,y+1.56,-.46,1.55,2.35,.15)
- b(0x23476a,k,y+1.55,-.33,1.28,2.08,.15)
+ const pane=b(0x23476a,k,y+1.55,-.33,1.28,2.08,.15)
+ if((j+Math.abs(k)/2+floors)%3!==1&&k!==0)panes.push(pane)
  b(0x65a0bb,k,y+2.31,-.245,1.28,.5,.02)
  b(0x477993,k,y+1.8,-.245,1.28,.37,.02)
  b(white,k,y+.48,-.31,1.72,.105,.47)
@@ -178,7 +174,7 @@ for(let s of [-1,1]){
  ball(i%2?0x56a839:0x267a47,x,3.4,z,4,4,4);pole(0x975829,x,1.3,z,.48,3,.48)
  }
 }
-for(let i=0;i<40;i++)ball(white,rand()*105-53,16+rand()*6,-50,13,4,6)
+
 // Draw a single translucent, world-aligned shade layer. No texture uploads per frame.
 const shade=document.createElement('canvas')
 shade.width=shade.height=1024
@@ -219,6 +215,7 @@ for(let geometry of [cube,orb,post,roof,blade]){
  list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);m.setColorAt(i,o.material.color)})
  m.castShadow=m.receiveShadow=true;scene.add(m)
 }
+const light=daylight(scene,sun,fill,panes)
 scene.remove(world)
 const exterior=scene.children.filter(o=>!o.isLight)
 const rooms=new Map()
@@ -438,7 +435,7 @@ window.addEventListener('message',event=>{
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
- ws.onclose=e=>{phone.reset();ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
+ ws.onclose=e=>{photoMode.reset();phone.reset();ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:receivePlayers(e.data)}
  if(account.receive(m))return
@@ -515,6 +512,7 @@ window.addEventListener('message',event=>{
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
 $('activities').innerHTML=icon('M2 8l10-5 10 5-10 5zM6 10v6q6 5 12 0v-6M22 8v8')+'Campus'
 function menu(name){
+ photoMode.close()
  panel.className=''
  $('menuTitle').textContent=name
  panel.replaceChildren()
@@ -578,7 +576,13 @@ const rush=challenge({scene,menu,button,dialog,look:()=>look,players,send,
  reset:()=>{
  if(me){removeStudent(me.body);const next=student(look,id);next.p=me.p;next.body.position.copy(me.body.position);players.set(id,next);me=next}
  prev=0;lastFrame=''}})
-onkeydown=e=>{if(rush.key(e))return;if(!$('studio').hidden){if(e.key==='Escape')closeStudio();return}if(dialog.open)return;keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='m')travel();if(e.key.toLowerCase()==='f')day();if(e.key==='Enter'){e.preventDefault();chat()}}
+onkeydown=e=>{
+ if(photoMode.active){
+   if(e.key==='Escape')photoMode.close()
+   if(e.key===' '&&e.target===document.body&&!e.repeat)$('takeShot').click()
+   return
+ }
+ if(rush.key(e))return;if(!$('studio').hidden){if(e.key==='Escape')closeStudio();return}if(dialog.open)return;keys[e.key.toLowerCase()]=1;if(e.key.toLowerCase()==='m')travel();if(e.key.toLowerCase()==='f')day();if(e.key==='Enter'){e.preventDefault();chat()}}
 onkeyup=e=>delete keys[e.key.toLowerCase()]
 onblur=()=>{for(let k in keys)delete keys[k];jx=jz=0}
 let canvas=$('game'),stick=$('stick')
@@ -595,7 +599,7 @@ stick.onpointermove=e=>{
 stick.onlostpointercapture=()=>{jx=jz=0;stick.firstChild.style.transform=''}
 let sendMovement=movementSender(send),wasMoving=false,prev=0,stopTime=0
 function input(){
- if(ayo.locked()||dialog.open||ws?.readyState!==1||document.hidden)return {x:0,z:0}
+ if(photoMode.active||ayo.locked()||dialog.open||ws?.readyState!==1||document.hidden)return {x:0,z:0}
  const x=jx+(keys.d||keys.arrowright||0)-(keys.a||keys.arrowleft||0)
  const z=jz+(keys.s||keys.arrowdown||0)-(keys.w||keys.arrowup||0)
  const n=Math.max(1,Math.hypot(x,z)),c=Math.cos(yaw),s=Math.sin(yaw)
@@ -627,6 +631,7 @@ function draw(ms){
  const room=inside(me.p.x,me.p.z)
  if(room===3&&rooms.has(3))rooms.get(3).userData.updateSeeds(ayo.board())
  switchRoom(room)
+ light(photoMode.active?photoMode.tone:timeOfDay(hour),room,t)
  animateClassmates(t,dt)
  const nearDoor=!room&&area>0&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
  const use=$('interact')
@@ -655,13 +660,17 @@ function draw(ms){
    else if(!local||!moving)turn(body,p.a,dt)
  }
  if(!local){
+   if(body.userData.tag)body.userData.tag.visible=!photoMode.active
    body.visible=(room!==2||flatOf(id)===flatOf(p.id))&&inside(p.x,p.z)===room&&v.distanceToSquared(me.body.position)<(mobile?256:1024)
    if(!body.visible)continue
  }
  const travel=Math.hypot(v.x-oldX,v.z-oldZ)
  const dance=p.emote==='Dance',sit=p.emote==='Sit'
  const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local?cmd.run:travel>dt*5)
- pose(rig,t,swing,dance,sit,p.emote==='Wave')
+ if(local&&photoMode.active&&!sit){
+   body.rotation.y=yaw+pi-.18
+   pose(rig,t,0,photoMode.pose===2,false,photoMode.pose===1)
+ }else pose(rig,t,swing,dance,sit,p.emote==='Wave')
  if(room===2 && sit && (Math.abs(p.x-19)<.1||Math.abs(p.x-23)<.1) && Math.abs(Math.abs(p.z+11)-3)<.1){
    rig.g.position.y+=.28
    rig.g.position.z=.84
@@ -692,6 +701,25 @@ function draw(ms){
  while(d<(intro?4.56:5.68)&&freeCamera(x+s*d,z+c*d))d+=.1
  camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
  camera.lookAt(x-s*3,1.7-3*pitch+(intro?.53:.56),z-c*3)
+ }
+ if(photoMode.active){
+   if(!onBed()&&!atBoard()){
+     const range=room?3.95:Math.max(.86,Math.min(4.3,d))
+     camera.position.set(x+Math.sin(yaw)*range,1.93+pitch*2.8,z+Math.cos(yaw)*range)
+     if(room){
+       const axis=room===5?'x':'z'
+       const center=room===5?0:places[room][2]
+       camera.position[axis]=Math.max(center-6.2,Math.min(center+6.2,camera.position[axis]))
+     }
+     camera.lookAt(x,1.26+(photoMode.zoom-1)*.46,z)
+   }
+   if(camera.zoom!==photoMode.zoom){
+     camera.zoom=photoMode.zoom
+     camera.updateProjectionMatrix()
+   }
+   r.render(scene,camera)
+   photoMode.afterRender()
+   return
  }
  if(room===2&&draftStyle!==null&&dialog.open&&panel.classList.contains('decor'))return focusBed()
  const frame=[room,innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
@@ -759,7 +787,50 @@ const socialUI=social({
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
 
 const account=accountUI({openPanel,dialog,send,toast,avatar})
+let beforePhoto
+const photoMode=makeCamera({
+ start(){
+   if(!me||ws?.readyState!==1||walking!==null||ayo.busy()){
+     dialog.close()
+     toast('Finish walking or playing Ayo before taking a photo.')
+     return
+   }
+   dialog.close()
+   beforePhoto={yaw,pitch,rotation:me.body.rotation.y}
+   pitch=.07
+   return {tone:timeOfDay(hour),place:places[area][0],seated:me.p.emote==='Sit'}
+ },
+ finish(){
+   yaw=beforePhoto.yaw;pitch=beforePhoto.pitch
+   me.body.rotation.y=beforePhoto.rotation
+   camera.zoom=1;camera.updateProjectionMatrix()
+   lastFrame=''
+ },
+ resetInput:()=>window.onblur(),
+ album:()=>phone.gallery(),
+ snap(tone){
+   // Render only the shutter frame at higher resolution on small displays.
+   const longer=Math.max(innerWidth,innerHeight)
+   const scale=Math.min(2,1440/longer/r.getPixelRatio())
+   const print=document.createElement('canvas')
+   try{
+     if(scale>1)r.setSize(innerWidth*scale,innerHeight*scale,false)
+     r.render(scene,camera)
+     const size=Math.min(1,1440/Math.max(r.domElement.width,r.domElement.height))
+     print.width=Math.round(r.domElement.width*size);print.height=Math.round(r.domElement.height*size)
+     print.getContext('2d').drawImage(r.domElement,0,0,print.width,print.height)
+   }finally{
+     if(scale>1){
+       r.setSize(innerWidth,innerHeight,false)
+       r.render(scene,camera)
+     }
+   }
+   phone.keep({title:places[area][0]+' · '+tone,image:print})
+   return print
+ }
+})
 const phone=makePhone({
+ openCamera:photoMode.open,
  settings:account.settings,
  avatar:()=>{dialog.close();avatar()},
  playAyo:()=>{dialog.close();startAyo()},
@@ -773,8 +844,12 @@ const phone=makePhone({
    const scale=480/Math.max(r.domElement.width,r.domElement.height)
    print.width=Math.round(r.domElement.width*scale)
    print.height=Math.round(r.domElement.height*scale)
-   r.render(scene,camera)
-   print.getContext('2d').drawImage(r.domElement,0,0,print.width,print.height)
+   const tags=Array.from(players.values(),o=>o.body.userData.tag).filter(tag=>tag?.visible)
+   tags.forEach(tag=>tag.visible=false)
+   try{
+     r.render(scene,camera)
+     print.getContext('2d').drawImage(r.domElement,0,0,print.width,print.height)
+   }finally{tags.forEach(tag=>tag.visible=true)}
    return print
  }
 })

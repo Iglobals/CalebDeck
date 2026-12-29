@@ -23,9 +23,9 @@ function add(parent,tag,text='',cls=''){
  parent.append(node)
  return node
 }
-export function makePhone({settings,avatar,playAyo,sprint,schedule,menu,panel,button,icon,dialog,social,send,walk,travel,day,toast,capture,location}){
+export function makePhone({openCamera,settings,avatar,playAyo,sprint,schedule,menu,panel,button,icon,dialog,social,send,walk,travel,day,toast,capture,location}){
  let state,photo,view
- const album=[]
+ const album=[],assignment=[]
  const $=id=>document.getElementById(id)
  const dock=$('phone'),balance=$('balance'),change=$('cashChange')
  let changeTimer
@@ -183,14 +183,27 @@ export function makePhone({settings,avatar,playAyo,sprint,schedule,menu,panel,bu
    })
    action('Find work',jobs)
  }
+ function keep(shot){
+   album.unshift(shot)
+   album.length=Math.min(6,album.length)
+ }
  function gallery(){
    page('Photo album',gallery)
-   if(!album.length)add(content,'p','Your last six campus shots will appear here.')
+   const lens=action('',openCamera)
+   lens.className='primary openLens'
+   lens.innerHTML=icon('M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')
+   add(lens,'span','Campus camera')
+   add(content,'p','Your last six photos stay here until you disconnect. Download your favourites to keep them.')
    for(const {image,title} of album){
      image.ariaLabel=title
      const print=add(content,'figure')
      print.append(image)
-     add(print,'figcaption',title)
+     const row=add(print,'figcaption','','photoCaption')
+     add(row,'span',title)
+     const link=add(row,'a','Download ↓')
+     link.download='caleb-life-'+title.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.jpg'
+     link.href='#'
+     link.onclick=()=>{link.href=image.toDataURL('image/jpeg',.92)}
    }
    action('Photo desk',jobs)
  }
@@ -219,21 +232,23 @@ export function makePhone({settings,avatar,playAyo,sprint,schedule,menu,panel,bu
    updateBalance(data)
    state=data
    const event=data.event
-   if(event==='started'){walk(task()+5);return}
+   if(event==='started'){assignment.length=0;walk(task()+5);return}
    if(event==='shot'||event==='paid'){
-     if(photo){album.unshift(photo);album.length=Math.min(6,album.length);photo=null}
+     if(photo){keep(photo);assignment.push(photo);photo=null}
      if(event==='shot'){toast('Shot saved · Next stop, '+places[task()][0]);walk(task()+5)}
      else{
        page('Assignment complete',wallet)
        add(content,'h3','+30 CalebCoins')
        add(content,'p','Two shots saved · Balance '+state.balance+' CC')
        const strip=add(content,'div','','prints')
-       for(const item of album.slice(0,2))strip.append(item.image)
+       for(const item of assignment)strip.append(item.image)
+       assignment.length=0
        action('Choose a backpack',store).className='primary'
        action('Photo album',gallery)
      }
      return
    }
+   if(event==='cancelled'){assignment.length=0;photo=null}
    if(event==='wrongPlace')toast('Stop inside the assigned building first.')
    if(active())view?.()
  }
@@ -241,8 +256,9 @@ export function makePhone({settings,avatar,playAyo,sprint,schedule,menu,panel,bu
    if(active())dialog.close()
    updateBalance(null)
    state=photo=null
-   album.length=0
+   album.length=assignment.length=0
+   content.replaceChildren()
    dock.classList.remove('unread')
  }
- return {receive,task,shoot,refresh,reset,active,openApp}
+ return {receive,task,shoot,refresh,reset,active,openApp,keep,gallery}
 }
