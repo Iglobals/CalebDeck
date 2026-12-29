@@ -1,0 +1,183 @@
+/* Shared game dialog, with a separate handset viewport for scrollable apps. */
+dialog:has(.handset) {
+  --width:min(354px,calc(100vw - 34px),max(286px,46dvh));
+  --height:min(calc(var(--width)*2.02),calc(100dvh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  padding:0; border:0; background:none; box-shadow:none; overflow:visible;
+  width:var(--width); height:var(--height); max-width:none; max-height:none;
+  margin:auto; top:calc(36px + env(safe-area-inset-top) - env(safe-area-inset-bottom))
+}
+dialog:has(.handset)::backdrop { background:rgba(7,13,26,.56) }
+dialog:has(.handset) h2 { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; margin:0 }
+dialog:has(.handset) #close {
+  display:grid; place-items:center; position:absolute; right:0; top:-49px; width:40px; height:40px;
+  border-radius:50%; font:400 26px/1 system-ui; background:#0e121dec; border:var(--rim); color:white
+}
+.handset {
+  position:relative; display:block; width:100%; height:100%; padding:3px; border-radius:47px;
+  background:linear-gradient(135deg,#a4a5b1,#373640 9%,#c3c5ce 26%,#383643 45%,#171b21 69%,#9699a9 91%,#373744);
+  box-shadow:0 0 0 1px #11151b,0 24px 70px #03081370,0 10px 18px #0b13294d; color:white;
+  font:500 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+.handset:before,.handset:after {
+  content:""; position:absolute; width:3px; border-radius:2px; background:linear-gradient(#93939e,#363640 8%,#555764 95%,#181820);
+  left:-3px; height:7%; top:22%; box-shadow:0 56px #41404c
+}
+.handset:after { left:auto; right:-3px; top:28%; height:11%; box-shadow:none }
+.device {
+  height:100%; display:grid; grid-template-rows:40px minmax(0,1fr) 28px; border-radius:44px;
+  border:7px solid #08090c; overflow:hidden; background:#121622;
+  isolation:isolate; position:relative; font-variant-numeric:tabular-nums; container-type:size
+}
+.device.homeScreen { background:#222345 url(campus-dusk.svg) center/cover no-repeat }
+.deviceTop { display:flex; align-items:center; justify-content:space-between; padding:0 25px; position:relative; font-size:13px; font-weight:650 }
+.cameraIsland { width:88px; height:25px; position:absolute; left:50%; transform:translateX(-50%); border-radius:22px; background:#050507; box-shadow:0 1px #ffffff12 }
+.cameraIsland:after { content:""; position:absolute; right:10px; top:8px; width:9px; height:9px; border-radius:50%; background:radial-gradient(at 40% 35%,#344569,#0b1125 44%,#03040b 80%); box-shadow:0 0 0 1px #191923 }
+.meters { display:flex; align-items:center; gap:6px }
+.meters svg { margin:0; width:16px; height:14px }
+.battery { border:1px solid #fff9; width:22px; height:11px; padding:1.5px; border-radius:3px; position:relative }
+.battery:after { content:""; position:absolute; right:-3px; width:1.5px; top:2.5px; height:4px; background:#fffb; border-radius:1px }
+.battery div { background:white; border-radius:1px; height:100% }
+.handset button { padding:12px; margin:0; color:inherit; font-size:14px; background:#262c3c; font-weight:600; border:1px solid #ffffff0e; border-radius:15px }
+.handset button:active { transform:scale(.96) }
+.handset button:hover { filter:brightness(1.09) }
+.handset .homeBar { border:0; border-radius:0; padding:0; margin:0; width:100%; height:100%; background:none; touch-action:none }
+.homeBar:after { display:block; width:33%; margin:auto; content:""; border-radius:8px; background:#fff; height:4px }
+.deviceContent {
+  display:flex; flex-direction:column; gap:11px; padding:0 17px 10px; min-width:0;
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; scroll-padding-top:52px
+}
+.deviceContent::-webkit-scrollbar { display:none }
+.deviceContent>* { flex-shrink:0; min-width:0 }
+.deviceTitle { position:sticky; top:0; z-index:1; display:grid; grid-template-columns:40px 1fr 40px; align-items:center; background:#121622; padding:6px 0 10px; font-size:17px; font-weight:650; letter-spacing:-.45px; text-align:center }
+.deviceTitle button { width:38px; height:38px; display:grid; place-items:center; border-radius:50%; padding:0 }
+.deviceTitle svg { width:20px; height:20px }
+.homeScreen .deviceContent { padding:0 15px; gap:0 }
+.homeScreen .clockWidget {
+  background:transparent; border:none; letter-spacing:.15px; display:flex; flex-direction:column; align-items:center;
+  font-weight:550; margin:clamp(6px,2.8dvh,26px) auto auto; padding:0 6px 12px;
+  text-shadow:0 2px 10px #23184047
+}
+.clockWidget time { font-size:min(20vw,10.5dvh,78px); line-height:1.1; letter-spacing:-.06em; font-weight:400; font-variant-numeric:proportional-nums }
+.handset .jobWidget {
+  display:flex; align-items:center; gap:11px; padding:12px; text-align:left; margin:12px 2px 0;
+  background:linear-gradient(120deg,#18182ccd,#3b2547d9); box-shadow:0 2px 12px #1911191a;
+  border:1px solid #ffffff38; border-radius:19px
+}
+.jobWidget svg { flex:none; margin:0; width:36px; height:36px; padding:8px; background:#ffffff21; border-radius:12px }
+.jobWidget>div { min-width:0 }
+.jobWidget>div>span { color:#ded9ec; font-size:11px; font-weight:500 }
+.jobWidget>div>div { margin-top:2px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.jobWidget>span { color:#ffdd8e; font-weight:700; font-size:12px; margin-left:auto; white-space:nowrap }
+.handset .apps { display:grid; grid-template-columns:repeat(4,1fr); row-gap:clamp(9px,2dvh,18px); margin:clamp(15px,3.1dvh,26px) 0 }
+.handset .apps button {
+  display:flex; align-items:center; flex-direction:column; background:none; padding:0; position:relative;
+  border:none; font-size:11px; font-weight:520; gap:5px; text-shadow:0 1px 4px #0e0d2c
+}
+.apps button svg {
+  width:clamp(42px,min(14vw,7.5dvh),54px); height:auto; aspect-ratio:1;
+  margin:0; padding:clamp(9px,1.6dvh,13px); border-radius:27%;
+  background:linear-gradient(165deg,var(--light),var(--dark));
+  box-shadow:inset 0 1px 1px #ffffff78,inset 0 -1.5px 2px #13052816,0 3px 6px #0c112535;
+  stroke-width:1.95; color:#fff
+}
+.apps .appBadge { position:absolute; top:-5px; right:5%; padding:2px 4px; font-weight:700; background:#f33454; color:#fff; border-radius:12px; min-width:18px; text-shadow:none }
+.handset .appDock { margin:0; padding:12px 1px 10px; border-radius:25px; background:linear-gradient(130deg,#ffffff30,#ffffff16); border:1px solid #ffffff30 }
+.handset p,.handset h3,.handset figure { margin:0 }
+.handset p { font-size:13px; color:#bcc3d3; line-height:1.5 }
+.handset h3 { font-size:23px; font-weight:600; letter-spacing:-.5px }
+.handset .primary { background:#ffda91; color:#1c2026; font-weight:650 }
+.handset .lineItem,.handset .currentStop,.transaction { display:flex; align-items:center; gap:10px; padding:13px; border-radius:12px; background:#ffffff0c }
+.handset .currentStop { color:#ffdcaa }
+.handset .pack { display:flex; align-items:center; gap:10px }
+.handset .pack svg { margin:0; width:34px; height:34px; color:#90aad2 }
+.handset .pack:nth-of-type(2) svg { color:#ef8152 }
+.handset .pack:nth-of-type(3) svg { color:#4eab83 }
+.handset .pack:nth-of-type(4) svg { color:#bf97ff }
+.handset .pack span:last-child { margin-left:auto; font-size:12px }
+.handset .pack:disabled { opacity:.62 }
+.handset .convo { text-align:left }
+.handset .convo span { display:block; color:#c3d4d3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; margin-top:5px }
+.handset canvas { width:100%; border-radius:13px }
+.handset figcaption { padding:6px 0 10px }
+.prints { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.prints canvas { max-height:24vh; object-fit:cover }
+.walletCard {
+  position:relative; isolation:isolate; overflow:hidden; padding:18px 20px; border-radius:20px;
+  background:linear-gradient(130deg,#ffe5a5,#ffc175 56%,#fe9663);
+  box-shadow:inset 0 1px 1px #fff7; color:#301b1a
+}
+.walletCard:after { content:""; position:absolute; inset:0; z-index:-1; background:repeating-radial-gradient(ellipse at 115% 20%,transparent 0 8px,#fff7 9px,transparent 10px); mask-image:linear-gradient(90deg,transparent 27%,#000) }
+.walletCard>div:first-child { font-size:11px; font-weight:800; letter-spacing:2px; margin-bottom:21px }
+.walletCard>span { font-size:12px }
+.cardMoney { font-size:33px; font-weight:680; letter-spacing:-1px; display:flex; align-items:center; gap:5px }
+.cardMoney .coin { border-color:#9a5706; box-shadow:0 2px #8d5121 }
+.walletCard small { font-size:11px; color:#562e20; letter-spacing:.1px }
+.walletActions { display:flex; gap:7px; margin:5px 0 9px }
+.walletActions button { flex:1; padding:11px 0; font-size:12px }
+.walletActions svg { width:20px; height:20px; margin:0 auto 7px; color:#ffda94 }
+.historyTitle { font-size:16px; font-weight:630; letter-spacing:-.3px }
+.transaction { padding:12px 0; font-size:12px; border-radius:0; background:none; border-bottom:1px solid #fff2 }
+.transaction div { border-radius:50%; width:32px; height:32px; display:grid; place-items:center; background:#ffffff16; font-size:18px }
+.transaction span:last-child { margin-left:auto; font-weight:660; white-space:nowrap }
+.credit { color:var(--mint) }
+.noHistory { border:1px dashed #fff3; border-radius:14px; padding:16px }
+.noHistory div { margin-bottom:6px }
+@container (max-height:580px) {
+  .handset .clockWidget time { font-size:52px }
+  .handset .jobWidget { padding:7px 10px; margin-top:5px }
+  .handset .apps { margin:13px 0 }
+  .handset .appDock { margin:0; padding:8px 0 }
+  .homeScreen .clockWidget { margin-top:6px }
+}
+@container (max-width:283px) {
+  .jobWidget svg { display:none }
+  .handset .jobWidget { gap:4px }
+  .jobWidget>div>div { font-size:12px }
+  .apps button svg { width:42px; padding:10px }
+  .deviceTop { padding:0 20px }
+}
+@media(max-height:535px) {
+  dialog:has(.handset) { --width:min(380px,77vw); --height:calc(100dvh - 30px); top:0 }
+  dialog:has(.handset) #close { top:6px; right:-49px }
+  .homeScreen .deviceContent { display:grid; grid-template-columns:1fr 1fr; align-content:start; gap:10px }
+  .homeScreen .apps { grid-column:1/-1; margin:0; row-gap:7px }
+  .homeScreen .apps button { gap:2px; font-size:10px }
+  .homeScreen .apps button svg { width:clamp(35px,10.2dvh,43px); padding:8px }
+  .homeScreen .clockWidget time { font-size:9dvh }
+  .homeScreen .appDock { padding:6px 0 }
+  .device { grid-template-rows:32px minmax(0,1fr) 22px }
+  .homeScreen .clockWidget { margin:0; font-size:11px; padding:0 0 4px }
+  .handset .jobWidget { flex-direction:column; margin:0; gap:0; text-align:center; justify-content:center }
+  .jobWidget svg,.jobWidget>div>span { display:none }
+  .jobWidget>div>div { font-size:11px; white-space:normal }
+}
+@media(max-height:359px) {
+  .homeScreen .clockWidget,.homeScreen .jobWidget { display:none }
+}
+@media(prefers-reduced-motion:no-preference) {
+  dialog[open]:has(.handset) { animation:raisePhone .22s ease-out }
+  @keyframes raisePhone { from { opacity:0; transform:translateY(32px) scale(.98) } }
+}
+.transaction svg { width:16px; height:16px }
+.deviceTitle span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.handset :is(.social,.playerSetup) { display:flex; flex-direction:column; gap:10px; flex:auto }
+.handset .social { font-size:13px; min-height:305px }
+.handset .social button { padding:10px 8px; font-size:12px; border-radius:12px }
+.handset :is(.social input,.playerSetup input,.playerSetup select,.channels) { background:#202636 }
+.handset .social .channels button { background:transparent; border:none }
+.handset .channels button[aria-pressed=true],.handset #compose button,.handset .social .invite,
+.handset .contactActions button:first-child:not(:last-child),.handset .savePlayer {
+  background:var(--cash); color:#231f1a
+}
+.handset .social .signal { color:var(--mint) }
+.handset #roster,.handset #thread { flex:1; min-height:115px; height:auto; max-height:none }
+.handset .personInfo { overflow-wrap:anywhere }
+.handset .social .bubble { font-size:14px; background:#2a3246 }
+.handset .social .mine .bubble { color:#141d1d; background:#a4e4cf }
+.handset #chips button { border:1px solid #ffffff29; font-size:11px; padding:9px 0 }
+.handset .playerSetup { gap:8px }
+.handset .playerSetup p { font-size:12px }
+.handset .playerSetup button { padding:11px 0 }
+.handset .playerSetup .beds button { font-size:12px }
+.handset .playerSetup .beds [aria-pressed=true] { background:#32534e }
+.handset .playerSetup .signout { color:#ffaeae; background:none }

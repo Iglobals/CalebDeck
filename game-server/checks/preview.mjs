@@ -9,7 +9,7 @@ const host=process.env.CODEX_PREVIEW_HOST
 const port=Number(process.env.PORT||3000)
 if(host&&!/^[a-z0-9-]+--preview\.chatgpt\.site$/.test(host))throw Error('Use the owner-only preview hostname')
 const assets=new URL('../../public/assets/caleb-life/',import.meta.url)
-const names=new Set(readdirSync(assets).filter(name=>/\.(js|html|css)$/.test(name)))
+const names=new Set(readdirSync(assets).filter(name=>/\.(js|html|css|svg)$/.test(name)))
 const server=http.createServer((req,res)=>{
   const name=req.url==='/'?'index.html':req.url.slice(1)
   if(!names.has(name)){res.writeHead(404);res.end();return}
@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
       .replace("if(!endpoint.startsWith('wss://'))return","if(endpoint!==location.origin.replace('http','ws')+'/room')return")
       .replace('if(account.receive(m))return','if(m.profileSaved||m.profile)localStorage.demoIdentity=JSON.stringify(m.profileSaved||m.profile);if(account.receive(m))return')
   }
-  res.writeHead(200,{'Content-Type':({'js':'text/javascript','css':'text/css','html':'text/html'})[name.split('.').pop()]+'; charset=utf-8',
+  res.writeHead(200,{'Content-Type':({'js':'text/javascript','css':'text/css','svg':'image/svg+xml','html':'text/html'})[name.split('.').pop()]+'; charset=utf-8',
     'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' "+(host?'wss://'+host:'ws://127.0.0.1:'+port)+"; frame-ancestors 'none'; object-src 'none'; base-uri 'none'"})
   res.end(content)
 })

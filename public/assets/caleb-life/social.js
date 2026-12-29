@@ -21,7 +21,7 @@ function face(parent,look=[0,0]) {
   add(badge,'span','hair')
 }
 
-export function social({flatOf,players,self,panel,dialog,menu,button,locate,send,connected,toast}) {
+export function social({flatOf,players,self,openPanel,dialog,button,locate,send,connected,toast}) {
   const muted=new Set(), history=[], unread=new Set()
   const area=()=>self()?zone(self().p.x,self().p.z):0
   const links=new Map(), pending=new Set()
@@ -100,8 +100,7 @@ export function social({flatOf,players,self,panel,dialog,menu,button,locate,send
   function people(tab) {
     peer=null
     filter=tab==='Requests'?'Requests':'All'
-    menu('People')
-    panel.className='social'
+    const panel=openPanel('People','social')
     panel.innerHTML='<div class="signal" id="population"></div><input id="find" type="search" placeholder="Search guest or location" aria-label="Search this room"><div class="channels" id="views"></div><div id="roster"></div><div id="feedback" role="status">Friends and messages last for this room session.</div>'
     if(enabled) for(const title of ['All','Requests','Friends']) button(title,()=>{
       filter=title
@@ -179,8 +178,7 @@ export function social({flatOf,players,self,panel,dialog,menu,button,locate,send
     peer=recipient
     pending.delete(peer)
     scope=next
-    menu(peer===null?'Campus chat':name(peer))
-    panel.className='social'
+    const panel=openPanel(peer===null?'Campus chat':name(peer),'social')
     panel.innerHTML='<div class="channels"><button id="tab-area">Area</button><button id="tab-nearby">Nearby</button></div><div class="signal" id="audience"></div><div role="log" id="thread"></div><div id="chips"></div><form id="compose"><input autocomplete="off" aria-label="Message" placeholder="Say something…" maxlength="120" id="draft"><button>Send</button></form><div id="notice" role="status"></div>'
     $('tab-nearby').disabled=!nearbySupported
     if(!nearbySupported) $('tab-nearby').textContent='Nearby offline'

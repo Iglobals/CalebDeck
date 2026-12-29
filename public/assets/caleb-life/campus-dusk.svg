@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 720" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1">
+  <stop stop-color="#132852"/><stop offset=".16" stop-color="#554b91"/><stop offset=".29" stop-color="#c46fa0"/>
+  <stop offset=".39" stop-color="#ffad7f"/><stop offset=".46" stop-color="#ffdd92"/><stop offset="1" stop-color="#22234b"/>
+ </linearGradient>
+ <linearGradient id="water" x2="0" y2="1">
+  <stop stop-color="#fa967e"/><stop offset=".31" stop-color="#935994"/><stop offset=".74" stop-color="#29254c"/><stop offset="1" stop-color="#131931"/>
+ </linearGradient>
+ <radialGradient id="glow"><stop stop-color="#ffedac"/><stop offset=".44" stop-color="#ffbb72" stop-opacity=".72"/><stop offset="1" stop-color="#ff9b83" stop-opacity="0"/></radialGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fffde1"/><stop offset="1" stop-color="#ffda95"/></linearGradient>
+ <path id="tree" d="M-5 0Q-9-53 2-111L5-112Q-2-57 5 0Z M1-109Q-18-112-36-85L-31-99-36-96Q-23-118-4-115Q-22-124-53-107Q-34-130-13-124L-18-127Q-4-123 2-116Q-6-135-32-139Q-9-144 5-123Q10-144 29-148Q13-137 10-122Q38-142 53-120Q27-130 11-114Q43-117 48-88L42-98 44-91Q28-108 9-109Q25-96 18-75Q17-93 4-106Q-9-96-13-81Q-16-105 1-109Z"/>
+ <pattern id="windows" width="13" height="13" patternUnits="userSpaceOnUse"><path fill="#ffbe8c" d="M3 2h4v6H3z"/><path fill="#683968" d="M8 2h2v6H8z"/></pattern>
+ <path id="bird" d="M-7-3Q-2-3 0 0Q3-5 9-4Q3-3 0 2Q-3-2-7-3Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h360v720H0z"/>
+<circle fill="url(#glow)" cx="227" cy="246" r="129"/>
+<g fill="#fffbeb">
+ <circle cx="65" cy="63" r="1.3"/><circle cx="255" cy="55" r=".8"/><circle cx="292" cy="113" r="1"/><circle cx="99" cy="145" r="1"/>
+ <circle cx="242" cy="137" r="1.2"/><circle cx="22" cy="105" r=".7"/><circle cx="322" cy="80" r="1.2"/><circle cx="48" cy="143" r=".8"/>
+</g>
+<g fill="#ffbcab" opacity=".45">
+ <path d="M0 171Q32 166 48 175Q70 174 101 181L0 178Z M258 166L308 159Q321 152 343 155L360 149V165Z"/>
+ <path d="M0 227L88 215L151 218L70 221L0 236Z M199 202Q265 197 360 181V188L308 195Z"/>
+</g>
+<circle fill="url(#sun)" cx="227" cy="246" r="33"/>
+<g fill="#fff3c1" opacity=".73"><path d="M156 242L297 238L218 243Z M193 255L245 256L274 253L233 253Z"/></g>
+<g fill="#492450"><use xlink:href="#bird" transform="translate(154 202) rotate(9)"/><use xlink:href="#bird" transform="translate(175 194) scale(.6)"/><use xlink:href="#bird" transform="translate(184 207) scale(.45)"/></g>
+<path d="M0 287Q62 231 166 287Q223 306 300 280L360 261V390H0Z" fill="#bf6286"/>
+<path d="M0 298L60 273L160 314L254 285L310 294L360 275V367H0Z" fill="#824877"/>
+<g fill="#482f64">
+ <path d="M0 305H56V279H78V264H109V275H148V315H166V297H197V318H276V253H310V276H342V340H0Z"/>
+ <path fill="url(#windows)" d="M64 285H154V319H64Z M280 261H308V303H280Z"/>
+ <path d="M65 277L115 257L159 279H61Z M94 274V225L108 211L122 225V273Z"/>
+ <path fill="#29244d" d="M88 229L108 206L128 229Z M108 191L109 211H107Z"/>
+ <circle cx="108" cy="242" r="8" fill="#ffd399"/><path fill="none" stroke="#64375c" stroke-width="1.5" d="M108 236V242L112 243"/>
+</g>
+<path d="M0 330h360v390H0Z" fill="url(#water)"/>
+<path fill="#ffc18e" opacity=".64" d="M196 330H251L217 335L269 338L183 344L249 349L232 352L275 356L166 360L248 367L208 372L239 378L177 380L254 392L185 399L222 402L263 417L134 426L226 432L180 443L258 456L153 450L216 435L125 425L228 412L161 398L221 391L158 380L198 374L156 367L196 362L150 357L210 353L164 344L204 340Z"/>
+<g fill="#262145">
+ <use xlink:href="#tree" transform="translate(80 329) scale(.49)"/><use xlink:href="#tree" transform="translate(268 326) scale(.6)"/>
+ <path d="M0 309Q44 291 69 317Q87 300 97 310Q139 299 182 323Q200 318 221 325Q241 313 255 320Q281 285 301 310L360 293V337H0Z"/>
+</g>
+<g fill="#161934">
+ <use xlink:href="#tree" transform="translate(27 399) rotate(8) scale(1.56)"/>
+ <use xlink:href="#tree" transform="translate(343 421) rotate(-6) scale(1.73)"/>
+ <use xlink:href="#tree" transform="translate(13 411) rotate(-2) scale(.83)"/>
+ <path d="M0 367Q37 355 64 399Q98 379 140 429L179 473L0 509Z M360 341Q307 335 302 391Q252 386 236 410L198 461H360Z"/>
+</g>
+<path fill="#13162f" opacity=".91" d="M0 380L360 492V720H0Z"/>
+<path fill="#11142b" d="M0 590Q68 550 170 535L360 406V720H0Z"/>
+</svg>

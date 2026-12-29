@@ -1,14 +1,32 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CalebLife • Play Your Campus</title><link rel=stylesheet href=style.css>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CalebLife • Play Your Campus</title><link rel="icon" href="data:,">
+<link rel=stylesheet href=style.css><link rel=stylesheet href=hud.css><link rel=stylesheet href=phone.css>
 <div id=studio hidden></div><canvas id=game></canvas>
-<header><strong>CALEB <i>LIFE</i></strong><button id=where></button><aside><span id=online>Connecting…</span><button id=help aria-label="Help">?</button></aside></header>
+<header>
+  <div class="statusBar">
+    <button id="day" aria-label="My day">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span id="gameDay">Day 1</span><time id="gameTime">08:00</time>
+      <span class="charge"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M10 0 1 11h6l-1 9 9-12H9Z" fill="currentColor"/></svg><span id="energy">70%</span></span>
+    </button>
+    <button id="balance" aria-label="Wallet" disabled>
+      <span class="coin" aria-hidden="true"></span><span id="cash" aria-live="polite">—</span> CC
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <span id="cashChange" role="status"></span>
+  </div>
+  <div class="here">
+    <button id="radar" aria-label="Open campus map"><canvas id="mini" width="300" height="250"></canvas></button>
+    <button id="where"><span id="place">Main Gate</span><span id="online">Connecting…</span></button>
+  </div>
+  <button id="help" aria-label="Help">?</button>
+</header>
 <button id=quest><small>DISCOVERY</small><div id=goal>Visit the Library</div><progress id=bar max=5 value=0></progress> <b id=score>0/5</b></button>
 <button id="exitRoom">← Exit</button><button id="interact" hidden></button><button id="activities">Campus</button>
-<button id=day>My day</button><div id=stick><div></div></div>
+<div id=stick><div></div></div>
 <button id="ayo" hidden>✦ Ayo</button>
 <button id="rush">8 AM Rush</button><div id="race"><div id="stats"><button data-move="end" aria-label="Exit sprint">×</button><span id="lap"></span><b id="tally"></b><span id="lives"></span></div><div id="callout"></div><div id="pads"><button data-move="left">←</button><button data-move="jump">JUMP</button><button data-move="right">→</button></div></div>
-<button id="radar" aria-label="Open campus map"><canvas id="mini" width="300" height="250"></canvas></button>
 <button id="guide" hidden title="Cancel walking directions"></button>
-<footer><div id=tips>W A S D &nbsp; Move　 •　 Shift &nbsp; Run　 •　 Drag &nbsp; Look</div><nav></nav></footer>
-<dialog><button id=close aria-label="Close">×</button><h2></h2><section></section></dialog>
+<footer><div id=tips>W A S D &nbsp; Move　 •　 Shift &nbsp; Run　 •　 Drag &nbsp; Look</div><div class="shortcuts"><nav aria-label="Campus shortcuts"></nav><button id="phone" aria-label="Phone"><span class="phoneMini" aria-hidden="true"></span></button></div></footer>
+<dialog aria-labelledby="menuTitle"><button id=close aria-label="Close">×</button><h2 id="menuTitle"></h2><section></section></dialog>
 <div id=toast></div>
 <script src=three.js></script><script type=module src=game.js></script></html>

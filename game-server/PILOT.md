@@ -84,6 +84,10 @@ Ship work.js alongside server.js and phone.js alongside game.js. Use the same cl
 
 These are non-redeemable pilot rewards. Each new socket starts with zero coins and a navy backpack. The album, wallet, purchases and messages reset on reconnect. Do not promise durable goods or real value. Before any persistent economy, implement account storage, idempotent transactions and abuse limits.
 
+Tap the coin balance at the top of campus to go straight to Wallet. Tap the phone beside the shortcut bar to see all apps. Tap or swipe up on the home indicator to leave an app, then repeat to put the phone away. The clock and battery reflect in-game time and energy.
+
+To check the interface locally, start the disposable preview described below. With Playwright and Chromium available, run `node game-server/checks/phone.cjs` from the repository root. Set `CHROMIUM_PATH` to use a system browser or `SHOT_DIR` to save screenshots. The test creates a temporary player on loopback, checks portrait and landscape layouts, sends a chat message, completes a photography job, buys Clay and verifies both wallet entries.
+
 Verify with two accounts. Accept a request through Phone → Inbox, read a message, and check the badge clears. Use Jobs to walk into New Cafeteria and the Library, taking a photo at each. Verify the album, buy Clay, check the wallet and confirm the other player sees the backpack without receiving balance or history.
 
 ## Cloud Run pilot and launch check

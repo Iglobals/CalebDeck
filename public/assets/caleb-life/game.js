@@ -438,7 +438,7 @@ window.addEventListener('message',event=>{
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
  ws.binaryType='arraybuffer'
- ws.onclose=e=>{ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
+ ws.onclose=e=>{phone.reset();ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:receivePlayers(e.data)}
  if(account.receive(m))return
@@ -497,10 +497,13 @@ window.addEventListener('message',event=>{
  }
 })
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
-$('where').innerHTML=icon('M12 22S4 14 4 9a8 8 0 1 1 16 0q0 5-8 13 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0')+'<span id="place">Main Gate</span>⌄'
+$('activities').innerHTML=icon('M2 8l10-5 10 5-10 5zM6 10v6q6 5 12 0v-6M22 8v8')+'Campus'
 function menu(name){
  panel.className=''
- document.querySelector('h2').textContent=name;panel.replaceChildren();dialog.showModal()
+ $('menuTitle').textContent=name
+ panel.replaceChildren()
+ dialog.scrollTop=0
+ if(!dialog.open)dialog.showModal()
 }
 function button(text,fn,parent=panel){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
 $('close').onclick=()=>dialog.close()
@@ -583,7 +586,7 @@ function input(){
  return {x:(x*c+z*s)/n,z:(z*c-x*s)/n,run:!!keys.shift||Math.hypot(jx,jz)>.95}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){onblur();send({x:0,z:0})}})
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(102,2*Math.atan(.48/camera.aspect)*180/pi+8):64;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35,1100/innerWidth));r.setSize(innerWidth,innerHeight)}
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(102,2*Math.atan(.48/camera.aspect)*180/pi+8):64;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35,1100/innerWidth));r.setSize(innerWidth,innerHeight,false)}
 onresize();connect()
 let lastFrame='',prevTime=0
 function turn(body,angle,dt){
@@ -593,6 +596,8 @@ function turn(body,angle,dt){
 function draw(ms){
  requestAnimationFrame(draw)
  if(rush.draw(r,ms)||renderStudio(r,ms*.001)||!me)return
+ // Keep room updates flowing under the phone without rendering campus at full speed.
+ if(phone.active()&&ms-prev<100)return
  const dt=Math.min(.06,(ms-prev)/1000);prev=ms
  if(!dialog.open)yaw+=dt*1.6*((keys.q||0)-(keys.e||0))
  const cmd=input(),moving=!!(cmd.x||cmd.z)
@@ -686,25 +691,31 @@ const cost=[0,25,-45,-30,15,35],gain=[0,3,0,0,1,4]
 function updateDay(p){
  const [,x,z]=places[area]
  near=!!inside(p.x,p.z)||Math.hypot(p.x-x,p.z-z)<3.8
- const line=(near?actions[area]:'My day')+' · '+hour+':00'
- if($('day').dataset.line!==line){
- $('day').dataset.line=line
- $('day').innerHTML='<small>DAY '+days+' · '+energy+'% ENERGY</small><br>'+line
- }
+ syncDay()
+}
+function syncDay(){
+ const key=[days,hour,energy].join('-')
+ if($('day').dataset.line===key)return
+ $('day').dataset.line=key
+ $('gameDay').textContent='Day '+days
+ $('gameTime').textContent=String(hour).padStart(2,'0')+':00'
+ $('energy').textContent=energy+'%'
+ $('day').classList.toggle('tired',energy<25)
+ $('day').ariaLabel='Day '+days+' at '+hour+':00, '+energy+'% energy. View my day'
 }
 function day(){
  menu('Day '+days+' · '+hour+':00')
  panel.textContent='Energy '+energy+'%  •  Study points '+points+'/10. Earn 10 points by 18:00. Rest at David Hall or eat at the cafeteria to recover.'
  if(points>=10||hour>=18){
  panel.textContent=points>=10?'You made the honour roll!':'Classes are over. Try balancing your study time and breaks tomorrow.'
- button('Start next day',()=>{days++;energy=70;hour=8;points=0;dialog.close()})
+ button('Start next day',()=>{days++;energy=70;hour=8;points=0;syncDay();dialog.close()})
  }else if(near&&area){
  let i=area
  if(i===2&&hall&&!onBed()){
    button(indoors===2?'Go to bed':'Walk to David Hall',()=>walk(indoors===2?'bed':7))
  }else button(actions[i]+' · 1 hour · '+(cost[i]>0?'−':'+')+Math.abs(cost[i])+'% energy',()=>{
  if(energy<cost[i]){panel.textContent='Low energy. Head to David Hall or the New Cafeteria.';button('Campus map',travel);return}
- energy=Math.min(100,energy-cost[i]);points+=gain[i];hour++;day()
+ energy=Math.min(100,energy-cost[i]);points+=gain[i];hour++;syncDay();day()
  })
  }
  if(area===3&&!$('ayo').hidden)button('Go to the Ayo table',startAyo)
@@ -717,15 +728,27 @@ const atlas=campus({
   travel:walk
 })
 
+// Keep the phone frame for apps opened from its dock. Direct HUD shortcuts
+// still use the roomy standalone menus, including mandatory first sign-in.
+function openPanel(title,kind,setup=false){
+ if(!setup&&phone.active())return phone.openApp(title,kind)
+ menu(title)
+ panel.className=kind
+ return panel
+}
 const socialUI=social({
-  flatOf,players,self:()=>me,panel,dialog,menu,button,locate:i=>atlas.open(i),
+  flatOf,players,self:()=>me,openPanel,dialog,button,locate:i=>atlas.open(i),
   send,connected:()=>ws?.readyState===1,toast
 })
 setInterval(()=>{if(dialog.open) socialUI.update()},350)
 
-const account=accountUI({menu,panel,dialog,send,toast,avatar})
+const account=accountUI({openPanel,dialog,send,toast,avatar})
 const phone=makePhone({
  settings:account.settings,
+ avatar:()=>{dialog.close();avatar()},
+ playAyo:()=>{dialog.close();startAyo()},
+ sprint:()=>{if(indoors){toast('Step outside to start 8 AM Rush.');dialog.close();return}$('rush').click()},
+ schedule:()=>({hour,days,energy}),
  menu,panel,button,icon,dialog,social:socialUI,send,walk,travel,day,toast,
  location:()=>places[area][0],
  capture(){
