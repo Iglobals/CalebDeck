@@ -1,5 +1,19 @@
 # CalebLife staging and release plan
 
+## What counts as a playable campus
+
+PRD §21.1, GDD Phases 0–1 and Technical Build Blueprint Gate 2 put the two-student meeting first. The current version uses a 3D campus and the existing CalebDeck i-CON and Firebase account flow. A successful local test is only part of the evidence.
+
+| Requirement | How to check it | Still to verify |
+| --- | --- | --- |
+| Two players see one another move | `checks/meeting.cjs` opens two Chromium browsers, tracks the other avatar's visible name tag in Three.js, moves each joystick, exchanges area chat and checks departure. | Meet at Main Gate on two physical devices on different networks. Check motion and camera response on iPhone 13 in Safari and the in-app browser. |
+| Returning student keeps an identity | The demo Auth and Firestore tests check separate profiles, nickname, bunk, outfit and decor, and reject non-testers while paused. | Test real i-CON login, return to campus, reload, leave and sign out. Confirm the university's eligibility rule. A verified email and a default student role alone do not establish enrolment. |
+| Playable destinations and interaction | Check the Main Gate, David Hall, New Cafeteria and Multipurpose Hall, plus Library and School Building. Run the movement, collision, chat and Ayo tests. | Walk together to New Cafeteria, sit at the table, play a friend, then rejoin after a network interruption. |
+
+Keep public launch paused for this trial. Use a reviewed pilot-only room, its trusted WebSocket address on both builds and two explicitly approved testers. Verify another signed-in account still sees the teaser. Record device, browser, network, build and pass or failure for each step without recording tokens or student details.
+
+Phase Two is incomplete. Friends and messages are session-only. CourseRooms, voice notes, image and document sharing and a second multiplayer game still need work. The camera album stays on the device and 8 AM Rush is solo.
+
 ## Launch control
 
 Use the Caleb Life card at /admin. The switch writes a single public boolean called live to settings/calebLife. Missing or invalid values mean development. Only admins can write settings. Deploy the Firestore rules with this change and provision privileged roles through trusted administration. Check existing admin memberships before launch.
@@ -121,13 +135,42 @@ Keep the same Firebase project as the connected CalebDeck build. Guests use the 
 
 The game service now needs Firestore document get, listen, create and update permissions and Auth user lookup. No game profile reads or writes are required from client SDKs. Use a dedicated runtime identity and review IAM carefully since Admin SDK access bypasses Firestore rules. Profile edits use Phone → Settings. A preferred bed is only assigned if available. Choosing another bed in the room is temporary. Save look and Save decor persist optional look (four integer choices from 0 to 3) and decor (0 to 23) on the same game profile. A save writes only the game fields after validation, at most once per field every three seconds. Neither movement nor changing a preview writes to Firebase. The demo server only uses browser storage. Gold headphones remain device-local. Leaving destroys the iframe without signing out. Explicit sign-out requires confirmation and invokes CalebDeck logout. Session goods, chat and photos still reset on reconnect.
 
-For local integration tests, install the locked game-server dependencies, Java compatible with the installed Firebase CLI and the Auth and Firestore emulators. From game-server run:
+### Approve a tester or withdraw access
+
+A trusted operator can update one existing Firebase user at a time. Confirm the approved tester's UID in the correct project. Use Node 24.2 or later and an authorized operator environment with Application Default Credentials and Firebase Auth user lookup and update permissions. The room service itself only needs Auth lookup. Do not grant it user update permission.
+
+From `game-server`, run a dry run first. The commands below assume the operator has set the project and tester UID locally.
+
+```sh
+node tools/pilot-access.mjs "$PROJECT_ID" "$TESTER_UID" grant
+node tools/pilot-access.mjs "$PROJECT_ID" "$TESTER_UID" grant --apply
+```
+
+Use `remove` in place of `grant` to withdraw access. Only `--apply` writes. The tool reads the current custom claims, changes only `calebLifePilot` and verifies the result. Serialize changes to a single account because Firebase replaces the entire claims map. This tool cannot create accounts or enable public launch.
+
+After approval, sign back in to refresh the token. New pilot connections check the current account as well as the token, so removing approval blocks reconnects even with a cached token. This adds an Auth user lookup per pilot admission and on the experimental edge profile bridge. Existing connections can last until token expiry, up to an hour. Stop the restricted room if an immediate shutdown is necessary. Removing the tester claim does not revoke ordinary access when the campus is public.
+
+### Local checks
+
+For local integration tests, install the locked game-server dependencies, Java compatible with the installed Firebase CLI and the Auth and Firestore emulators. From game-server run
 
 ```sh
 firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "node checks/pilot.mjs"
 ```
 
 This uses a disposable demo project with loopback ports 9099, 8787 and 8791. The test creates fake identities and changes the emulator launch flag. Never point it at an actual project.
+
+For the two-browser check, make Playwright with `routeWebSocket` support (1.48 or newer) and Chromium available. Set `CHROMIUM_PATH` for a system Chromium and optionally `SHOT_DIR` for screenshots. From `game-server` run
+
+```sh
+firebase emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "node checks/pilot.mjs --browsers --full-room"
+```
+
+The browser test uses two separate demo Firebase accounts with the pilot claim. Playwright stands in for the signed-in parent page and HTTPS transport. It serves the unmodified game iframe and relays frames to the real local Node room. The test checks the two stored profiles. The separate full-room test uses sockets. Neither test measures hosted capacity or goes through the real i-CON sign-in page.
+
+To run just the browser interactions without Firebase, start an empty `node checks/preview.mjs` and run `node checks/meeting.cjs` in another terminal with the same `PORT`.
+
+### Deploying the restricted room
 
 For Cloud Run, review the merged commit in a clean checkout. Confirm Cloud Run, Cloud Build and Artifact Registry APIs, billing, the regional Docker repository, build permissions and the runtime identity. The operator must have deploy, build, service-account use and ingress configuration permissions. The pilot requires a public TLS transport for browser WebSockets. Every player still needs a verified Firebase ID token and the calebLifePilot custom claim. The dedicated pilot service ignores the public switch and the admin check blocks public launch against it. Keep settings/calebLife.live false.
 

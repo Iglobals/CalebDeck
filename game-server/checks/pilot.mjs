@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import {roster} from '../../public/assets/caleb-life/network.js'
 import http from 'node:http'
 import {pilotProfile} from '../edge/profile.js'
+import {pilotAccess} from '../tools/pilot-access.mjs'
 import {performance} from 'node:perf_hooks'
 import {randomUUID} from 'node:crypto'
 
@@ -34,7 +35,7 @@ async function until(f,label){
 async function identity(pilot){
  const uid=randomUUID()
  await auth.createUser({uid})
- if(pilot)await auth.setCustomUserClaims(uid,{calebLifePilot:true})
+ if(pilot)await pilotAccess(auth,{uid,grant:true,apply:true})
  const token=await auth.createCustomToken(uid)
  const r=await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=demo',{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,returnSecureToken:true})})
@@ -78,7 +79,23 @@ try{
    await until(async()=>{try{return (await fetch('http://127.0.0.1:8791/readyz')).ok}catch{return false}},'ready')
  }
  const pilot=await identity(true),other=await identity(true),student=await identity(false)
+ const withdrawn=await identity(true)
+ await pilotAccess(auth,{uid:withdrawn.uid,grant:false,apply:true})
+ const withdrawnSocket=open(withdrawn)
+ assert.equal(await until(()=>withdrawnSocket.code,'removed tester'),4003)
+ console.log('PASS: removed tester denied on reconnect with a previously issued token')
  for(const blocked of edge?[open(student)]:[open(student),open(pilot,env.ADMIN_ORIGIN)])assert.equal(await until(()=>blocked.code,'rejected'),4003)
+ if(process.argv.includes('--browsers')){
+   assert(!edge,'Use the Node room for browser checks')
+   const {check}=await import('./meeting.cjs')
+   const testers=[await identity(true),await identity(true)]
+   await check(testers)
+   for(const [i,tester] of testers.entries()){
+     const profile=await db.doc('calebLifeProfiles/'+tester.uid).get()
+     assert.deepEqual(profile.data(),{nickname:['Kemi','Tolu'][i],bed:0})
+   }
+   console.log('PASS: two pilot accounts entered the paused campus in separate browsers and saved separate profiles')
+ }
  const a=open(pilot)
  await a.wait('onboarding')
  const duplicate=open(pilot)

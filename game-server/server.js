@@ -1,7 +1,7 @@
 import {loadProfile} from './profile.js'
 import {enter,tick} from './room.js'
 import {getFirestore} from 'firebase-admin/firestore'
-import {launchGate} from './access.js'
+import {currentPilot,launchGate} from './access.js'
 import http from 'node:http'
 import {WebSocketServer} from 'ws'
 import {initializeApp} from 'firebase-admin/app'
@@ -49,7 +49,9 @@ room.on('connection',(c,checkOnly)=>{
        return
      }
      if(checkOnly)return c.close(4003)
-     const claims=await getAuth().verifyIdToken(raw.toString(),true)
+     const auth=getAuth()
+     const claims=await auth.verifyIdToken(raw.toString(),true)
+     if(claims.calebLifePilot===true&&!await currentPilot(auth,claims))throw Error()
      if(!gate.allows(claims) || sessions.has(claims.uid))throw Error()
      if(c.readyState!==1)return
      clearTimeout(deadline)
