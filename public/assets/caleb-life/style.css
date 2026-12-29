@@ -1,6 +1,6 @@
 *{box-sizing:border-box;touch-action:manipulation}
 body{margin:0;overflow:hidden;font:bold 15px system-ui;color:white;background:#87d1fa;user-select:none}
-#game{display:block;touch-action:none}
+#game{display:block;width:100vw;height:100dvh;touch-action:none}
 header,aside,nav,footer,#where{display:flex;align-items:center;gap:12px}
 header{position:absolute;inset:20px 2.2% auto;justify-content:space-between}
 strong{color:white;font:italic 1000 40px Arial;letter-spacing:-2px;paint-order:stroke fill;-webkit-text-stroke:6px #101d43;text-shadow:1px 5px #101d43}
@@ -121,8 +121,8 @@ body:has(#guide:not([hidden])) #where{visibility:hidden}
 }
 
 /* Social screens */
-dialog:has(.social){width:min(430px,96vw);max-height:94dvh;padding:18px;background:linear-gradient(155deg,#21365d,#0c1730 58%);border-radius:24px}
-dialog:has(.social) h2{margin-bottom:18px}
+dialog:has(>.social){width:min(430px,96vw);max-height:94dvh;padding:18px;background:linear-gradient(155deg,#21365d,#0c1730 58%);border-radius:24px}
+dialog:has(>.social) h2{margin-bottom:18px}
 .social{grid-template-columns:minmax(0,1fr);gap:12px;font-size:14px}
 .social button{font-size:13px;font-weight:750;padding:10px;border-radius:12px;border:0}
 .social input{font-size:16px;background:#f2f6ff;color:#111d3a;min-width:0}
@@ -156,7 +156,7 @@ dialog:has(.social) h2{margin-bottom:18px}
 #chips button{flex:1;padding:8px 2px;font-size:12px;color:#deebff}
 #notice:empty{display:none}
 #notice{margin:0;color:#ffce83}
-@media(max-height:540px){#thread{height:120px}.social{gap:6px}dialog:has(.social){padding:10px 14px}dialog:has(.social) h2{font-size:18px;margin-bottom:14px}}
+@media(max-height:540px){#thread{height:120px}.social{gap:6px}dialog:has(>.social){padding:10px 14px}dialog:has(>.social) h2{font-size:18px;margin-bottom:14px}}
 .person{flex-wrap:wrap}
 .contactActions{display:flex;gap:6px;flex-basis:100%;align-items:center}
 .contactActions button{padding:9px;font-size:12px}
@@ -229,7 +229,7 @@ footer nav button:hover,footer nav button:focus-visible{background:#ffffff17;col
 nav button svg{stroke-width:1.5;width:21px;height:21px}
 #stick{width:110px;height:110px;border:1px solid #fff8;background:#13202345}
 #stick div{margin:31px;background:#fffe;box-shadow:0 2px 8px #05191a44}
-dialog,dialog:has(.directory),dialog:has(.social),dialog:has(.ayoPanel){background:#132024f7;border:var(--line);border-radius:20px;box-shadow:0 20px 60px #0004;max-height:92dvh}
+dialog,dialog:has(.directory),dialog:has(>.social),dialog:has(.ayoPanel){background:#132024f7;border:var(--line);border-radius:20px;box-shadow:0 20px 60px #0004;max-height:92dvh}
 dialog::backdrop{background:#07101040}
 dialog h2{font-size:21px;font-weight:570;letter-spacing:-.4px}
 dialog #close{width:32px;height:32px;background:#fff1;border:0;font-weight:400}
@@ -298,8 +298,8 @@ dialog section button,.social button{box-shadow:none;background:#25373c;font-wei
 #thread .mine .bubble{border-radius:14px 14px 3px 14px}
 #chips button{font-weight:450;background:transparent;border:1px solid #ffffff2b;border-radius:24px}
 @media(max-width:720px){
- dialog:has(.social){margin:auto auto 0;width:100vw;max-width:none;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
- dialog:has(.social)::backdrop{background:transparent}
+ dialog:has(>.social){margin:auto auto 0;width:100vw;max-width:none;border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ dialog:has(>.social)::backdrop{background:transparent}
 }
 .indoors:has(dialog[open]) header,.indoors:has(dialog[open]) #activities,.indoors:has(dialog[open]) #exitRoom,.indoors:has(dialog[open]) #ayo{visibility:hidden}
 .campusMenu{gap:7px;grid-template-columns:1fr 1fr}
@@ -310,8 +310,8 @@ dialog section button,.social button{box-shadow:none;background:#25373c;font-wei
 .campusMenu small{display:block;color:var(--muted);font-size:12px;letter-spacing:0;margin-top:4px;font-weight:400}
 #guideRoute{background:transparent;font-size:13px}
 @media(max-width:720px){
- dialog:has(#thread){max-height:84dvh}
- dialog:has(#thread) #thread{height:clamp(115px,32dvh,302px)}
+ dialog:has(>.social #thread){max-height:84dvh}
+ dialog:has(>.social #thread) #thread{height:clamp(115px,32dvh,302px)}
 }
 
 section.bunks>div{display:flex;align-items:center;justify-content:space-between}
@@ -338,49 +338,11 @@ dialog:has(.decor) h2{margin:0 0 14px}
 .decor>div:first-of-type button[aria-pressed=true]::after{content:'✓';color:white;font-size:20px}
 .decor .saveDecor{margin:17px 0 0;background:#ffcf89;color:#16252d;width:100%;font-weight:650}
 
-/* Student phone */
-footer nav #phone{background:#385851;color:#fff3d8}
-dialog:has(.handset){width:min(360px,94vw);max-height:88dvh;border-radius:32px;padding:24px 19px;background:linear-gradient(153deg,#244849,#11252b 45%,#0c171f);border:4px solid #385356;box-shadow:0 18px 52px #05131770}
-dialog:has(.handset) h2{margin:4px 0 19px;letter-spacing:-.6px}
-.handset{gap:12px;font-size:14px}
-.handset p,.handset h3,.handset figure{margin:0}
-.handset p{font-size:12px;color:#bbcccb;line-height:1.5}
-.handset h3{font-size:22px;font-weight:550}
-.handset button{padding:13px 11px;margin:0;font-size:14px}
-.handset .returnHome{justify-self:start;background:transparent;color:#fbd8a9;border:none;padding:0 0 6px}
-.handset .cover{position:relative;isolation:isolate;overflow:hidden;padding:19px 16px;border-radius:19px;background:linear-gradient(120deg,#fad69d,#ed9979);color:#271f20;text-align:left}
-.handset .cover:after{content:'';position:absolute;width:127px;height:127px;border-radius:100%;border:18px double #fff5;right:-43px;bottom:-39px;z-index:-1}
-.handset .cover div{font-weight:650;font-size:19px;margin:12px 0 7px;letter-spacing:-.45px}
-.handset .cover span{font-size:12px}
-.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:15px 6px;padding:9px 0}
-.apps button{background:none;border:none;display:grid;justify-items:center;gap:7px;font-size:12px;padding:0;color:#fff;position:relative}
-.apps svg{width:49px;height:49px;border-radius:16px;padding:11px;background:#406a62;stroke-width:1.65}
-.apps button:nth-child(3n+1) svg{background:#954f38}
-.apps button:nth-child(3n) svg{background:#43567c}
-.apps button:nth-child(5) svg{background:#946935}
-.handset .primary{background:#ffcf91;color:#1c2828;font-weight:650}
-.handset .lineItem,.handset .currentStop{display:flex;justify-content:space-between;padding:13px;border-radius:12px;background:#ffffff0c}
-.handset .currentStop{color:#ffdcaa}
-.handset .pack{display:flex;align-items:center;gap:10px}
-.handset .pack svg{margin:0;width:34px;height:34px;color:#90aad2}
-.handset .pack:nth-of-type(3) svg{color:#ef8152}
-.handset .pack:nth-of-type(4) svg{color:#4eab83}
-.handset .pack:nth-of-type(5) svg{color:#bf97ff}
-.handset .pack span:last-child{margin-left:auto;font-size:12px}
-.handset .pack:disabled{opacity:.62}
-.handset .convo{text-align:left}
-.handset .convo span{display:block;color:#c3d4d3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;margin-top:5px}
-.handset,.handset>*{min-width:0}
-.handset canvas{width:100%;border-radius:13px}
-.handset figcaption{padding:6px 0 10px}
-.prints{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.prints canvas{max-height:24vh;object-fit:cover}
-
-dialog:has(.playerSetup){width:min(94vw,408px);max-height:91dvh;overflow:auto;padding:22px;background:linear-gradient(155deg,#1c3c3d,#101f27 45%);border-radius:24px}
+dialog:has(>.playerSetup){width:min(94vw,408px);max-height:91dvh;overflow:auto;padding:22px;background:linear-gradient(155deg,#1c3c3d,#101f27 45%);border-radius:24px}
 body:has(.playerSetup) dialog[open]:has(.playerSetup)::backdrop{background:#06171788}
-dialog:has(.playerSetup) h2{margin:4px 0 17px}
-dialog:has(.playerSetup) #close{display:none}
-dialog:has(.playerSetup .signout) #close{display:block}
+dialog:has(>.playerSetup) h2{margin:4px 0 17px}
+dialog:has(>.playerSetup) #close{display:none}
+dialog:has(>.playerSetup .signout) #close{display:block}
 .playerSetup .identity{display:flex;gap:12px;align-items:center;margin-bottom:5px}
 .playerSetup .identity span{display:grid;place-items:center;background:#f7cc94;color:#172932;border-radius:15px;width:48px;height:48px;font-size:19px;font-weight:700}
 .playerSetup .identity b{color:#faf5eb;font-size:15px}
@@ -395,3 +357,15 @@ dialog:has(.playerSetup .signout) #close{display:block}
 .playerSetup .signout{background:transparent;border:0;color:#efa69d}
 .profileError{color:#ffa695;font-size:13px}
 body:has(dialog[open] .playerSetup) footer{visibility:hidden}
+.cupList{display:grid;gap:7px}
+.cupList button{display:grid;grid-template-columns:32px 1fr auto;text-align:left;align-items:center;padding:11px 14px;gap:7px;border:1px solid #ffffff16}
+.cupList span{font:italic 22px Georgia}
+.cupList small{display:block;font-size:12px;font-weight:500;margin-top:3px}
+.cupList .cupNext{background:#ffdb8a;color:#282012}
+.cupList .cupLocked{background:#17292b;color:#99afad;opacity:1}
+.cupList .cupWon{color:#a2f2cd}
+.cupPrize{color:#ffd372;text-align:center;font-weight:bold}
+.cupList strong{font:650 17px system-ui;letter-spacing:0;-webkit-text-stroke:0;text-shadow:none}
+.cupList :is(small,strong,b){color:inherit;letter-spacing:0}
+.cupList .cupNext b{border-radius:18px;padding:6px 9px;background:#422511;color:#ffe1a3}
+.ayoBoard button.pickup{outline:2px solid #8ef0cb;outline-offset:1px}

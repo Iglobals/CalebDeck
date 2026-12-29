@@ -3,7 +3,7 @@ let aliases={}
 export function playerName(id){
  return aliases[id]?aliases[id]+' · '+id:'Guest '+id
 }
-export function accountUI({menu,panel,dialog,send,toast,avatar}){
+export function accountUI({openPanel,dialog,send,toast,avatar}){
  let profile=null,first=false
  const embedded=window.parent!==window
  function leave(){
@@ -13,8 +13,7 @@ export function accountUI({menu,panel,dialog,send,toast,avatar}){
  dialog.addEventListener('cancel',event=>{if(first)event.preventDefault()})
  function open(setup=false){
    first=setup
-   menu(setup?'Make campus yours':'Settings')
-   panel.className='playerSetup'
+   const panel=openPanel(setup?'Make campus yours':'Settings','playerSetup',setup)
    panel.innerHTML=`
     <div class="identity"><span></span><div><b></b><p></p></div></div>
     <form>
@@ -67,7 +66,7 @@ export function accountUI({menu,panel,dialog,send,toast,avatar}){
      if(m.names){aliases=m.names;return true}
      if(m.onboarding){profile=null;open(true);return true}
      if(m.profileError){
-       const error=panel.querySelector('.profileError')
+       const error=dialog.querySelector('.profileError')
        if(error)error.textContent=m.profileError
        else toast(m.profileError)
        return true
@@ -75,7 +74,7 @@ export function accountUI({menu,panel,dialog,send,toast,avatar}){
      if(m.profileSaved||m.id){
        profile=m.profileSaved||m.profile
        first=false
-       if(panel.classList.contains('playerSetup'))dialog.close()
+       if(dialog.querySelector('.playerSetup'))dialog.close()
        if(m.profileSaved){toast('Game profile saved');return true}
        aliases={}
      }

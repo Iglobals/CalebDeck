@@ -20,6 +20,10 @@ export function attachWork(c,room,send){
    history.unshift({amount,item})
    history.length=Math.min(history.length,10)
  }
+ c.earnAyo=(amount,name)=>{
+   book(amount,'Ayo · '+name)
+   sync('ayo')
+ }
  send(c,{bags:wardrobe()})
  sync()
  return (action,now)=>{

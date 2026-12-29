@@ -49,14 +49,29 @@ export function play(g,pit){
   g.seen.add(key(g))
   return true
 }
-function practiceMove(g){
+const opponents=[
+  {name:'Tomi',target:6,reward:10},
+  {name:'Kola',target:12,reward:20},
+  {name:'Zainab',target:25,reward:30}
+]
+export function practiceMove(g,level=1){
   const choices=legal(g)
-  const value=i=>sow(g.pits.slice(),g.turn,i).count+Math.random()
+  // The first opponent plays casually. The finalist anticipates a counter-capture.
+  const value=i=>{
+    if(level===0)return Math.random()
+    const pits=g.pits.slice()
+    const gain=sow(pits,g.turn,i).count
+    const turn=1-g.turn
+    const risk=level===2&&gain+g.score[g.turn]<25
+      ? Math.max(0,...legal({pits,turn}).map(j=>sow(pits.slice(),turn,j).count)) : 0
+    return gain-risk+Math.random()
+  }
   return choices.map(i=>[i,value(i)]).sort((a,b)=>b[1]-a[1])[0][0]
 }
 
 let serial=0
 export function attachAyo(c,room,send){
+  let cleared=0
   const tell=(player,data)=>send(player,{ayo:data})
   const fail=error=>tell(c,{error})
   function publish(match){
@@ -64,6 +79,11 @@ export function attachAyo(c,room,send){
     seats.forEach((player,side)=>{
       const rival=seats[1-side]
       const data={number,side,rival:rival?.p.id??null}
+      if(match.opponent)Object.assign(data,{opponent:match.opponent,level:match.level,cleared,award:match.award})
+      if(match.level===0&&g.turn===side&&!g.end){
+        const captures=legal(g).map(i=>[i,sow(g.pits.slice(),side,i).count]).sort((a,b)=>b[1]-a[1])
+        if(captures[0]?.[1])data.hint=captures[0]
+      }
       if(!g) return tell(player,{...data,invite:side?'received':'sent'})
       const {pits,score,turn,ply,move,end}=g
       tell(player,{...data,pits,score,turn,ply,move,end,choices:side===turn?legal(g):[]})
@@ -79,18 +99,26 @@ export function attachAyo(c,room,send){
   }
   function advance(match){
     clearTimeout(match.timer)
+    const {g,opponent,level}=match
+    if(opponent){
+      if(!g.end&&Math.max(...g.score)>=opponent.target)g.end='Target reached'
+      if(g.end&&g.score[0]>g.score[1]&&level===cleared){
+        cleared++
+        match.award=opponent.reward
+        c.earnAyo?.(opponent.reward,opponent.name)
+      }
+    }
     publish(match)
-    const {g}=match
     if(g?.end) return release(match)
     if(g && g.turn===1 && match.seats.length===1){
       match.timer=setTimeout(()=>{
-        play(g,practiceMove(g))
+        play(g,practiceMove(g,level))
         advance(match)
       },1450)
     }else{
       match.timer=setTimeout(()=>release(match,g?'Match timed out':'Invitation expired'),g?120000:30000)
     }
-    match.timer.unref()
+    match.timer.unref?.()
   }
   c.leaveAyo=()=>{if(c.match) release(c.match,'Table closed')}
   c.once('close',c.leaveAyo)
@@ -109,6 +137,12 @@ export function attachAyo(c,room,send){
         seats.push(peer)
       }
       const next={seats,number:++serial,g:seats.length===1?board():null}
+      if(msg.ayo==='practice'){
+        const level=msg.level??0
+        if(!Number.isInteger(level)||level<0||level>=opponents.length||level>cleared)return fail('Win the previous match first.')
+        next.level=level
+        next.opponent=opponents[level]
+      }
       for(const player of seats) player.match=next
       return advance(next)
     }
@@ -122,7 +156,7 @@ export function attachAyo(c,room,send){
         match.approaching=true
         clearTimeout(match.timer)
         match.timer=setTimeout(()=>release(match,'Invitation expired'),60000)
-        match.timer.unref()
+        match.timer.unref?.()
         for(const player of match.seats)tell(player,{approaching:true})
         c.seated=()=>{
           if(c.match!==match)return

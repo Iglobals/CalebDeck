@@ -1,4 +1,4 @@
-import {attachProfile} from './profile.js'
+import {attachProfile,validLook} from './profile.js'
 import {attachWork} from './work.js'
 import {joinHall} from './hall.js'
 import {setupWalking,walkTick} from './walking.js'
@@ -11,13 +11,13 @@ import {advance} from '../public/assets/caleb-life/world.js'
 export function enter(instance,c,ref,id,send){
  instance.clients.add(c)
  c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)instance.empty()})
- const p=c.p={id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:[0,0,0,0],move:false,emote:''}
+ const p=c.p={id,x:([0,1.7,-1.7,3.4,-3.4][(instance.clients.size-1)%5]),z:20,a:0,look:c.profile.look??[0,0,0,0],move:false,emote:''}
 
  setupWalking(c,instance,send)
  c.arrive=index=>send(c,{arrived:index})
  const contact=attachFriends(c,instance,send)
  const ayo=attachAyo(c,instance,send)
- send(c,{id,profile:c.profile,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
+ send(c,{id,profile:c.profile,appearanceSync:true,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
  const editProfile=attachProfile(c,instance,ref,send)
  const work=attachWork(c,instance,send)
  const hall=joinHall(c,instance,send)
@@ -41,7 +41,10 @@ export function enter(instance,c,ref,id,send){
  if((x||z)&&!c.match&&(c.path||c.seat))c.cancelWalk()
  if(!c.match)c.input={x,z,time:now,run:m.run===true}
  }
- if(Array.isArray(look)&&look.length===4&&look.every(n=>Number.isInteger(n)&&n>=0&&n<4))p.look=look
+ if(validLook(look)){
+   p.look=look
+   if(m.saveLook===true)c.saveLook(look,now)
+ }
  if(!c.seat&&!c.path&&['Wave','Dance','Sit'].includes(emote)){p.emote=emote;c.until=now+3500}
  if(chat!==undefined) relay(c,instance.clients,m,send,now)
  })

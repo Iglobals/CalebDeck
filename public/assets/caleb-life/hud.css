@@ -1,0 +1,128 @@
+/* Keep the playable middle clear. The HUD stays inside iOS safe areas. */
+:root {
+  --edge: clamp(12px, 2vw, 24px);
+  --top: max(14px,env(safe-area-inset-top));
+  --bottom: max(14px,env(safe-area-inset-bottom));
+  --ink: #12171f;
+  --shell: rgba(17,23,31,.92);
+  --rim: 1px solid #ffffff26;
+  --lift: 0 4px 16px #10162126, inset 0 1px #ffffff0a;
+  --mint: #80ebc2;
+  --cash: #ffda8b;
+}
+body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif }
+button { -webkit-tap-highlight-color:transparent }
+button:focus-visible { outline:3px solid var(--mint); outline-offset:2px }
+header { inset:var(--top) max(var(--edge),env(safe-area-inset-right)) auto max(var(--edge),env(safe-area-inset-left)); pointer-events:none; align-items:flex-start; z-index:1 }
+header button { pointer-events:auto }
+.statusBar, .here, header #help, #activities, #ayo, #exitRoom, footer nav, footer #phone {
+  background:var(--shell); border:var(--rim); box-shadow:var(--lift); color:white
+}
+.statusBar, .here, .shortcuts, #day, .charge, #balance { display:flex; align-items:center }
+.statusBar {
+  position:absolute; left:50%; transform:translateX(-50%); border-radius:30px;
+  padding:4px; height:52px; gap:8px; white-space:nowrap; font-variant-numeric:tabular-nums
+}
+.statusBar button, .here button { background:none; box-shadow:none; border:none; border-radius:24px; margin:0; font-size:14px; line-height:1.2; padding:0; height:100% }
+.statusBar svg { width:20px; margin:0 }
+.statusBar #day { position:static; display:flex; gap:9px; padding:0 9px 0 12px; font-weight:600 }
+#day>svg { color:var(--cash) }
+#gameTime { color:#d1d6df; font-weight:500 }
+.charge { gap:4px; border-left:1px solid #fff3; padding-left:12px; color:var(--mint) }
+.tired .charge { color:#ffad86 }
+.charge svg { width:13px; height:17px }
+.statusBar #balance { background:#ffdd9721; padding:0 9px 0 12px; gap:5px; color:var(--cash); font-weight:700 }
+#balance svg { width:16px; height:16px }
+#balance:not(:disabled):hover { background:#ffdc903d }
+#cashChange { position:absolute; right:0; top:calc(100% + 5px); color:#baefce; font-size:13px; border-radius:22px; padding:7px 12px; background:#10181ff7 }
+#cashChange:empty { display:none }
+#cashChange.spent { color:var(--cash) }
+.coin {
+  flex:none; display:inline-grid; place-items:center; width:21px; height:21px; border-radius:50%;
+  background:linear-gradient(135deg,#fff2ac,#ffbe3c 65%,#ffad24); border:1px solid #ffe7a5;
+  box-shadow:inset 0 0 0 2px #f3ac30,0 2px #b26719; margin-right:3px
+}
+.coin:before { content:"C"; font:900 12px system-ui; color:#9d5608; text-shadow:0 1px #ffe69b }
+.here { padding:4px; border-radius:20px; gap:4px }
+.here #radar { position:static; width:66px; padding:0; border-radius:15px }
+.here #mini { border-radius:15px }
+.here #where { display:grid; position:static; transform:none; gap:4px; padding:5px 12px 5px 7px; text-align:left; min-height:44px; font-weight:650 }
+body:has(#guide:not([hidden])) .here #where { visibility:visible }
+#place::after { content:""; display:inline-block; width:5px; height:5px; border:solid #fff9; border-width:0 1.5px 1.5px 0; transform:translateY(-3px) rotate(45deg); margin-left:9px }
+.here #online { padding:0; color:#d5d9df; font-size:11px; font-weight:500 }
+#online:before { margin-right:5px; color:var(--mint); font-size:10px }
+#guide { top:calc(var(--top) + 64px); background:#fce0a8; color:#251c0c; z-index:2; max-width:85vw; overflow:hidden; text-overflow:ellipsis }
+header #help { width:40px; height:40px; font-size:17px; border-radius:50%; font-weight:600 }
+#activities,#ayo,#exitRoom { position:absolute; top:calc(var(--top) + 56px); right:max(var(--edge),env(safe-area-inset-right)); border-radius:24px; min-height:42px; font-size:13px; padding:10px 15px }
+#activities { display:flex; align-items:center; gap:7px }
+#activities svg { width:18px; height:18px; color:var(--mint) }
+#ayo { top:calc(var(--top) + 106px); color:var(--cash) }
+#exitRoom { left:max(var(--edge),env(safe-area-inset-left)); right:auto; top:calc(var(--top) + 64px) }
+.indoors .here #radar { display:none }
+#interact { background:#ffdb98; color:#171814; bottom:calc(var(--bottom) + 120px) }
+footer { left:50%; bottom:var(--bottom); gap:9px }
+footer nav { border-radius:30px; padding:5px 10px; gap:2px }
+footer nav button,footer nav button:first-child { color:#f9fafb; font-size:11px; line-height:1.1; padding:7px 12px; min-width:65px; border-radius:20px }
+footer nav button:hover { background:#ffffff14 }
+footer nav button svg { width:21px; height:21px; margin:0 auto 5px; stroke-width:1.7 }
+.shortcuts { gap:10px }
+footer #phone { border-radius:50%; display:grid; place-items:center; width:64px; height:64px; padding:0; background:#f9faf5; border:1px solid #1112 }
+.phoneMini { width:23px; height:39px; display:block; position:relative; border-radius:6px; border:2px solid #101420; box-shadow:0 3px 6px #17212f55; transform:rotate(-12deg); background:linear-gradient(150deg,#233557,#bc8cfe 42%,#ffb17c 58%,#39235b 60%,#14172f) }
+.phoneMini:before,.phoneMini:after { content:""; position:absolute; left:25%; top:1px; width:50%; height:3px; background:#0b111d; border-radius:6px }
+.phoneMini:after { top:auto; bottom:2px; height:1px; background:white }
+#phone.unread::after { top:0; right:1px; width:12px; height:12px; border-color:white }
+#tips { background:#0d1620a6; padding:5px 13px; font-size:11px }
+#stick { background:#131d284d; border:1px solid #fff9; box-shadow:inset 0 0 0 8px #ffffff15 }
+#stick div { box-shadow:0 2px 9px #10243440,inset 0 0 0 4px #fff6; background:#ffffffdb }
+body:has(dialog[open] .handset) :is(header,footer,#stick,#activities,#ayo,#exitRoom,#interact,#guide),
+body:has(dialog[open] .playerSetup) :is(header,#stick,#activities,#ayo,#exitRoom) { visibility:hidden }
+@media(max-width:900px) {
+  header { display:block }
+  .statusBar { height:46px; width:min(100%,420px); justify-content:space-between; gap:0 }
+  .statusBar #day { flex:1; padding:0 10px; justify-content:space-evenly; gap:6px }
+  header .statusBar button { font-size:13px }
+  #balance .coin { width:18px; height:18px; margin-right:1px }
+  .here { position:absolute; top:56px; border-radius:17px }
+  .here #radar { width:53px; border-radius:13px }
+  .here #where { font-size:12px }
+  header #help { position:absolute; right:0; top:56px }
+  #activities { top:calc(var(--top) + 106px) }
+  #ayo { top:calc(var(--top) + 156px) }
+  #exitRoom { top:calc(var(--top) + 120px) }
+  #guide { top:calc(var(--top) + 118px); left:var(--edge); translate:0; max-width:calc(100vw - 157px) }
+  .indoors #guide { top:calc(var(--top) + 176px) }
+  #cashChange { right:50px }
+  #toast { top:30% }
+  #interact { right:var(--edge); left:auto; translate:none; bottom:calc(var(--bottom) + 115px) }
+  footer nav { width:min(calc(100vw - 90px),370px); padding:5px; border-radius:26px }
+  footer nav button,footer nav button:first-child { font-size:10px; padding:6px 0; min-width:0; flex:1 }
+  footer #phone { width:56px; height:56px }
+  .shortcuts { gap:8px }
+}
+@media(max-width:360px) {
+ .charge { padding-left:6px }
+ .statusBar #day { padding:0 5px; gap:4px }
+ .statusBar #balance { padding:0 6px; gap:3px }
+ #day>svg { display:none }
+}
+@media(max-height:540px) {
+  header { display:flex }
+  .statusBar { width:auto; height:42px; left:50% }
+  .here, header #help { position:static }
+  .here #radar { display:none }
+  .here #where { padding:0 8px; min-height:34px; font-size:11px }
+  .here #online { font-size:10px }
+  #activities,#exitRoom { top:calc(var(--top) + 52px) }
+  #ayo { top:calc(var(--top) + 101px) }
+  #guide { top:calc(var(--top) + 54px); left:50%; translate:-50% }
+  #interact { bottom:calc(var(--bottom) + 70px) }
+  #stick { bottom:var(--bottom); left:max(15px,env(safe-area-inset-left)) }
+  footer { left:54% }
+  footer nav { width:min(53vw,345px) }
+  footer nav button, footer nav button:first-child { min-width:0; padding:4px; flex:1 }
+  footer #phone { width:50px; height:50px }
+}
+@media(max-width:360px) {
+  .here #where { padding:4px 6px; font-size:11px }
+  #stick { left:12px; bottom:calc(80px + var(--bottom)) }
+}

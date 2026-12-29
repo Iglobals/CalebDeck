@@ -73,7 +73,7 @@ function Campus({ live }: { live: boolean }) {
   return playing ? (
     <div className="fixed inset-0 z-[9999] flex flex-col bg-slate-950">
       <button className="text-white p-2" onClick={() => setPlaying(false)}>Leave campus</button>
-      <iframe ref={frame} title="CalebLife campus" className="w-full flex-1 border-0" src="/assets/caleb-life/index.html" />
+      <iframe ref={frame} title="CalebLife campus" className="w-full flex-1 border-0" src="/assets/caleb-life/index.html?v=2" />
     </div>
   ) : (
     <div className="mx-auto max-w-3xl p-5">
