@@ -531,6 +531,18 @@ function walk(index){
  intro=false
  send({walk:index})
 }
+let tour
+async function openTour(){
+ if(!me||ayo.busy()||walking!==null){toast('Finish your game or walk first.');return}
+ try{
+  const {createTour}=await import('./tour.js')
+  if(!dialog.open||!$('tourStart')||!me)return
+  tour??=createTour(r)
+  send({x:0,z:0});onblur()
+  dialog.close()
+  tour.open(look)
+ }catch{toast('Tour unavailable. Reload campus to retry.')}
+}
 function travel(){atlas.open()}
 $('quest').onclick=$('where').onclick=travel
 function chat(){socialUI.chat()}
@@ -577,6 +589,7 @@ const rush=challenge({scene,menu,button,dialog,look:()=>look,players,send,
  if(me){removeStudent(me.body);const next=student(look,id);next.p=me.p;next.body.position.copy(me.body.position);players.set(id,next);me=next}
  prev=0;lastFrame=''}})
 onkeydown=e=>{
+ if(tour?.active)return
  if(photoMode.active){
    if(e.key==='Escape')photoMode.close()
    if(e.key===' '&&e.target===document.body&&!e.repeat)$('takeShot').click()
@@ -615,6 +628,10 @@ function turn(body,angle,dt){
 }
 function draw(ms){
  requestAnimationFrame(draw)
+ if(tour?.active){
+  if(!dialog.open&&ws?.readyState===1){tour.draw(ms);return}
+  tour.close()
+ }
  if(rush.draw(r,ms)||renderStudio(r,ms*.001)||!me)return
  // Keep room updates flowing under the phone without rendering campus at full speed.
  if(phone.active()&&ms-prev<100)return
@@ -767,7 +784,7 @@ function day(){
 }
 $('day').onclick=day
 
-const atlas=campus({
+const atlas=campus({openTour,
   scene,players,self:()=>me,menu,button,panel,dialog,visited,actions,toast,day,
   travel:walk
 })
@@ -861,6 +878,7 @@ $('ayo').onclick=startAyo
 $('activities').onclick=()=>{
  menu('Campus')
  panel.className='campusMenu'
+ button('3D campus tour · Solo preview',openTour).id='tourStart'
  const captions=['','Study desks & books','Room '+myRoom()+(hall?' / Bunk '+letter():''),'Dining hall & Ayo','Stage & seating','Lecture room']
  const counts=places.map(()=>0)
  for(const {p} of players.values())if(p.id!==id&&(inside(p.x,p.z)!==2||flatOf(p.id)===flatOf(id)))counts[inside(p.x,p.z)]++

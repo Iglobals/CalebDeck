@@ -219,3 +219,29 @@ From game-server with both dependency trees installed, run the real API handler 
 npx -y firebase-tools@latest emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "cd .. && node scripts/test-life-admin.mjs"
 ```
 From the repository root run `node game-server/checks/admin.cjs` with Playwright and Chromium available for the isolated UI test.
+
+### Campus geography review
+
+Open Campus or the campus map and select **3D campus tour · Solo preview**.
+Walk next follows the roads. All stops offers a guided walk or an immediate view.
+Drag to rotate the camera and switch to aerial view to check the branches.
+Back to game returns to the connected room. The tour has no rewards, interiors
+or player interactions and sends no tour coordinates to the room.
+
+The source is the student walkthrough in *Caleb Life Campus World Specification
+v1.0*. Preserve the CL001–CL032 IDs in `public/assets/caleb-life/tour-map.js`.
+The road nodes and facades use relative scene units. The two cafeterias share
+CL023, sports share the field approach and the ATM shares the bank approach.
+CL030 stays in the directory without a route until Praise Hall is located.
+
+Before replacing the pilot geography, check the hostel names and order
+(including Esme), the Mascom and library turns, distances, road widths,
+orientation, sports layout, chapel position and construction status against
+a campus walk and visual references. Verify building elevations and entrances.
+Migrate room collision, existing interiors, spawn points, activity triggers
+and navigation together and test with two accounts before enabling shared play.
+
+Run `node game-server/tour.test.js` from the repository root. For a touch smoke
+test, start `node game-server/checks/preview.mjs` and run
+`node game-server/checks/tour.cjs` with Playwright and Chromium installed.
+Set CHROMIUM_PATH if using a system browser. SHOT_DIR optionally saves images.

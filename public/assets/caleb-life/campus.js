@@ -41,7 +41,7 @@ function landscape() {
   return base
 }
 
-export function campus({scene,players,self,menu,button,panel,dialog,visited,actions,travel,toast,day}) {
+export function campus({openTour,scene,players,self,menu,button,panel,dialog,visited,actions,travel,toast,day}) {
   const base=landscape(), mini=$('mini'), guide=$('guide')
   const dots=new THREE.InstancedMesh(new THREE.CircleGeometry(.19,10),
     new THREE.MeshBasicMaterial({color:0xffcf24}),80)
@@ -149,6 +149,8 @@ export function campus({scene,players,self,menu,button,panel,dialog,visited,acti
     menu('Campus map')
     panel.className='directory'
     panel.innerHTML='<canvas id="plan" width="600" height="500" aria-label="Campus landmarks and walking route"></canvas><div class="legend"><span>▲ You</span>　 ● Others　 <b>● Selected</b></div><div id="tiles"></div><div id="details"></div><div id="choices"></div>'
+    const tour=button('3D campus tour · Solo preview',openTour)
+    tour.id='tourStart';panel.prepend(tour)
     plan=$('plan')
     plan.onclick=e=>{
       const x=e.offsetX*600/plan.clientWidth,y=e.offsetY*500/plan.clientHeight
