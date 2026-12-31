@@ -44,10 +44,11 @@ async function check(){
   await tap('View · David Hall')
   await shot('david')
   await tap('Back to game')
-  await tap('Open campus map')
+  await page.tap('#where') // Compact landscape HUD opens the map through the location name.
   await page.tap('#tourStart')
   await page.locator('#tour[open]').waitFor()
   await tap('Back to game')
+  await page.locator('#tour[open]').waitFor({state:'hidden'})
   await page.locator('#balance:enabled').waitFor()
   assert.deepEqual(errors,[])
   console.log('PASS: campus, map, walk, pause, landmarks, aerial mode and exit')
