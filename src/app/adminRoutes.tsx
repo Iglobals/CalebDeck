@@ -29,6 +29,7 @@ export function createAdminRoutes(legacy = false): RouteObject[] {
         errorElement: <RouteErrorBoundary />,
         children: [
           { index: true, Component: AdminDashboard },
+          { path: "caleb-life", lazy: lazyRoute(() => import('./pages/admin/AdminCalebLife'), "AdminCalebLife") },
           { path: "monitoring", lazy: lazyRoute(() => import('./pages/admin/AdminMonitoring'), "AdminMonitoring") },
           { path: "orders", Component: AdminOrders },
           { path: "riders", Component: RiderManagement },

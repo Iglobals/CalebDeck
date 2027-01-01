@@ -3,8 +3,8 @@
 ## Two-person presentation
 
 1. Both participants sign in to CalebDeck once with their own i-CON accounts. Use separate devices and avoid duplicate tabs.
-2. In [Admin → Caleb Life](https://admin.calebdeck.com/admin), leave **Public launch** off. In **Private testers**, enter one verified email at a time, choose **Check account** and **Approve tester**. These approvals are additive. Remove any previous approvals you no longer want. Existing sessions can remain for up to an hour.
-3. Choose **Check game server**. Look for a tester-only room with the matching campus version and Firebase project. This checks connectivity and configuration. It does not test either account. If it fails, keep public launch off and check the deployment instructions below.
+2. In [Admin → Caleb Life](https://admin.calebdeck.com/admin/caleb-life), keep **Public access** off. In **Testers**, fill the two email rows, select **Check accounts**, review who is eligible, then **Approve 2 testers**. Approvals are additive. Remove any previous approvals you no longer want. Existing sessions can remain for up to an hour.
+3. Check for **Game room connected**. The page checks the room automatically and **Recheck** repeats the test without joining. This verifies the room and Firebase project configuration. Each player still needs an approved sign-in.
 4. Use **Copy tester link**. Opening the link refreshes access for a signed-in student. A guest can sign in through i-CON. Anyone without approval still gets the public teaser after sign-in. The ordinary [student page](https://calebdeck.com/caleb-life) also works after signing out and back in.
 5. Rehearse first in Safari on the presentation phone with Balanced graphics. Enter on both devices, finish onboarding, confirm **2 online** at Main Gate, move, exchange area chat and accept a friend request. Try Ayo together at New Cafeteria. Allow about 35 seconds for the guided walk from Main Gate. Reload one client and verify its profile returns. Re-establish friendship after leaving.
 6. Use a separate signed-in non-tester to verify the teaser. Only proceed with the presentation if both test accounts can enter and see each other, controls feel responsive and other students remain excluded. Have a short recording of a successful rehearsal ready in case of venue connectivity problems.
@@ -27,7 +27,7 @@ Phase Two is incomplete. Friends and messages are session-only. CourseRooms, voi
 
 ## Launch control
 
-Use the Caleb Life card at /admin. The switch writes a single public boolean called live to settings/calebLife. Missing or invalid values mean development. Only admins can write settings. Deploy the Firestore rules with this change and provision privileged roles through trusted administration. Check existing admin memberships before launch.
+Use the Caleb Life sidebar entry and open Public access at /admin/caleb-life. The switch writes a single public boolean called live to settings/calebLife. Missing or invalid values mean development. Only admins can write settings. Deploy the Firestore rules with this change and provision privileged roles through trusted administration. Check existing admin memberships before launch.
 
 With the switch off, students see the teaser at /caleb-life. Approved testers can still play with a configured server. On a public-capable service, Launch publicly opens access to i-CON users (the Firebase custom token sign-in flow in this project). The Node room service must have permission to listen to this Firestore document in the same project as the site. A configured URL does not prove server health. Verify a tester can join before launching. If the listener reports a terminal error, restore Firestore access and restart the room process.
 
@@ -137,7 +137,7 @@ Set FIREBASE_PROJECT_ID to the frontend's Firebase project, DECK_ORIGIN to the e
 
 1. Confirm GET /healthz returns 204. GET /readyz should return 503 before the first Firestore setting snapshot, then 204 even while the game is paused. A terminal listener failure resets readiness. This is a startup check, not a continuous Firebase availability guarantee.
 2. Configure VITE_CALEB_LIFE_WS on both student and admin builds to the trusted wss:// service host with path /room. Rebuild and redeploy both. Keep the live setting false.
-3. Use Check game server in the admin dashboard. The probe sends no credentials and cannot join a room. It checks the current origin, protocol version, project and Firestore listener initialization. A separate admin origin permits only the probe. Launch repeats the check. Pause skips it. If the game server is unreachable while live, pause using Firestore and check the hosting service.
+3. Open Caleb Life in the admin dashboard and check the connection status. The probe sends no credentials and cannot join a room. It checks the current origin, protocol version, project and Firestore listener initialization. A separate admin origin permits only the probe. Launch repeats the check. Pause skips it. If the game server is unreachable while live, pause using Firestore and check the hosting service.
 4. Confirm two approved pilot users on different devices can sign in, walk together, chat and play Ayo while regular users still see the teaser. Test revocation, reporting procedures and load before expanding access. Test pause and relaunch in staging. See the staging setup and broad release criteria above.
 
 ## Existing CalebDeck accounts and restricted deployment
@@ -229,7 +229,7 @@ Tap Ayo to walk to New Cafeteria. Beat Tomi (6 seeds), Kola (12) and Zainab (25)
 
 ### Dashboard tester access
 
-Use Admin → Caleb Life → Private testers. Check the exact email of an existing CalebDeck account, verify the person is an approved participant and confirm the change. Only active accounts with a verified email can receive access. A verified email alone does not confirm enrolment. Testers should sign out and back in after approval. Removing a tester blocks new private sessions, but an existing connection can last up to an hour.
+Use Admin → Caleb Life → Testers. Enter one address per row or paste up to ten separated by commas, spaces or newlines. Check the exact email for each participant. Confirm only the eligible accounts you intend to approve. Clear form clears inputs and leaves existing approvals in place. Only active accounts with a verified email can receive access. A verified email alone does not confirm enrolment. Testers should sign out and back in after approval. Removing a tester blocks new private sessions, but an existing connection can last up to an hour.
 
 The dashboard uses POST /api/auth/admin-life-tester with the existing verified admin session. The backend requires Auth lookup and update permissions and writes requests and confirmations to the admin activity log. If a request has no confirmation, check the account again before retrying. Serialize changes with any other custom claim writers. No changes to the public switch or game hosting are made here.
 
@@ -237,7 +237,15 @@ From game-server with both dependency trees installed, run the real API handler 
 ```sh
 npx -y firebase-tools@latest emulators:exec --project demo-caleb-life --config firebase.test.json --only auth,firestore "cd .. && node scripts/test-life-admin.mjs"
 ```
-From the repository root run `node game-server/checks/admin.cjs` with Playwright and Chromium available for the isolated UI test.
+Run `npm run build`, `node scripts/test-admin-pwa.mjs` and `node game-server/checks/admin.cjs` from the repository root with Playwright and Chromium available for the isolated UI test.
+
+### Player activity and privacy
+
+The admin-only POST /api/auth/admin-life handler uses the same verified, allowlisted admin checks as tester approval. It pages through dashboard grant records and checks the current Firebase Auth claim before listing an address. It does not enumerate all CalebDeck accounts. A direct claim set outside the dashboard may be absent. Check an exact email to verify or remove that access. The roster refreshes on approval, removal and manual refresh. Profile details are limited to the game nickname and timestamps. No messages, bed assignment or movement history are returned.
+
+A visit is an authenticated campus open, including first-time setup, grouped into 30-minute windows per account and reset at Lagos midnight. The Cloudflare pilot records these on verified profile loads in the existing Vercel bridge. The Node alternative records authorized entries. These are not simultaneous player counts. The data excludes public page views, failed auth, edits and dashboard checks. Private Firestore documents at calebLifeActivity/{uid} hold the running count, last counted open and a bounded seven-day list. The dashboard counts distinct accounts today and over the last seven and thirty Lagos calendar days. Older game profiles can have no activity history. Tracking starts at deployment. No historic data is backfilled.
+
+The existing Cloudflare PR #73 connection check remains compatible. Deploy the site and API together. No new Worker build, public launch, new project, or client Firestore permissions are needed. Confirm the API service identity can read profiles, audit records and account status and can read/write the activity collection. Rehearse real sign-ins before presenting. Review the data retention and deletion policy before a wider launch.
 
 ### Shared campus v2
 

@@ -128,3 +128,26 @@ export interface LifeTester {
 export function manageLifeTester(email: string, operation: 'lookup' | 'grant' | 'remove', uid?: string) {
   return postAdminAuth<LifeTester>('admin-life-tester', { email, operation, uid });
 }
+
+export type ApprovedTester = Omit<LifeTester, 'approved'> & { email: string; nickname?: string | null; lastAt?: number | null };
+export interface LifePlayer {
+  nickname: string;
+  visits: number | null;
+  lastAt: number | null;
+  createdAt: number;
+}
+export interface LifeOverview {
+  profiles: number;
+  visits: number;
+  weekly: number;
+  monthly: number;
+  daily: number[];
+  today: number;
+}
+
+export const fetchLifeOverview = () =>
+  postAdminAuth<LifeOverview>('admin-life', { view: 'overview' });
+export const fetchLifePlayers = (cursor?: string) =>
+  postAdminAuth<{ players: LifePlayer[]; next: string | null }>('admin-life', { view: 'players', cursor });
+export const fetchLifeTesters = (cursor?: string) =>
+  postAdminAuth<{ testers: ApprovedTester[]; next: string | null }>('admin-life', { view: 'testers', cursor });

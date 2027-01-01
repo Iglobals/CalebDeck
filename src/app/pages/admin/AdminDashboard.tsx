@@ -1,4 +1,3 @@
-import { CalebLifeControl } from './CalebLifeControl';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { collection, onSnapshot, query } from 'firebase/firestore';
@@ -9,6 +8,7 @@ import {
   Archive,
   CalendarClock,
   Gift,
+  Gamepad2,
   Package,
   Settings,
   Shirt,
@@ -418,7 +418,24 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <CalebLifeControl />
+        <Link to="/admin/caleb-life"
+          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors hover:border-violet-500 ${
+            isDark ? 'bg-[#161124] border-white/10' : 'bg-white border-gray-200 shadow-xs'
+          }`}>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 grid place-items-center">
+              <Gamepad2 size={21} />
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">03 · Campus game</p>
+              <h2 className="text-base font-black text-foreground">Caleb Life</h2>
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">Manage private testers, player activity and public access.</p>
+          <span className="inline-flex items-center gap-2 text-xs font-bold text-violet-700 dark:text-amber-300">
+            Manage Caleb Life <ArrowRight size={15} />
+          </span>
+        </Link>
       </div>
 
       {/* 2. Key Operational Metrics (Real Live Data Only) */}

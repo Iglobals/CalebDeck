@@ -1,52 +1,57 @@
-import { LifeTesters } from './LifeTesters';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { ArrowUpRight, Check, Copy, Globe, LockKeyhole, RefreshCw, TriangleAlert } from 'lucide-react';
 import { isAdminHost } from '../../../config/adminHost';
-import { Gamepad2 } from 'lucide-react';
 import { changeLaunch, checkCampus, configured, useCalebLife } from '../../../hooks/useCalebLife';
+import { LifeTesters } from './LifeTesters';
+import { LifeActivity } from './LifeActivity';
+import './life-admin.css';
+
+const sections = ['Testers', 'Players & visits', 'Public access'] as const;
+type Room = 'checking' | 'private' | 'public' | 'failed';
 
 export function CalebLifeControl() {
   const { enabled, loading, failed } = useCalebLife();
+  const [section, setSection] = useState<typeof sections[number]>('Testers');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [checking, setChecking] = useState(false);
-  const [checked, setChecked] = useState('');
-  const [restricted, setRestricted] = useState(false);
-  const [copyStatus, setCopyStatus] = useState('');
+  const [room, setRoom] = useState<Room>('checking');
+  const [attempt, setAttempt] = useState(0);
+  const [detail, setDetail] = useState('');
+  const [copied, setCopied] = useState('');
   const studentPage = (isAdminHost() ? 'https://calebdeck.com' : window.location.origin) + '/caleb-life';
   const testLink = studentPage + '?pilot=1';
+  const privateMode = !loading && !failed && !enabled;
+  const connected = room === 'private' || room === 'public';
+
+  useEffect(() => {
+    let active = true;
+    setRoom('checking');
+    setDetail('');
+    checkCampus().then(restricted => {
+      if (active) setRoom(restricted ? 'private' : 'public');
+    }).catch(reason => {
+      if (!active) return;
+      setRoom('failed');
+      setDetail(reason instanceof Error ? reason.message : 'Check the room configuration.');
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(testLink);
-      setCopyStatus('Link copied. Only approved accounts can enter the private campus.');
+      setCopied('Copied. Each tester must sign in with their approved account.');
     } catch {
-      setCopyStatus('Copy this link manually — ' + testLink);
+      setCopied('Copy this link manually — ' + testLink);
     }
   }
-
-  async function check() {
-    setChecking(true);
-    setChecked('');
-    setError('');
-    try {
-      const pilot = await checkCampus();
-      setRestricted(pilot);
-      setChecked(new Date().toLocaleTimeString());
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Game server check failed.');
-    } finally {
-      setChecking(false);
-    }
-  }
-  const status = failed ? 'Unavailable' : loading ? 'Checking…' : !configured ? 'Setup required' : enabled ? 'Launch enabled' : 'In development';
 
   async function toggle() {
     if (!window.confirm(enabled
-      ? 'Return Caleb Life to development? This disconnects all players except approved testers.'
-      : 'Open Caleb Life to everyone signed in with i-CON? The server connection will be checked first.')) return;
+      ? 'Pause public access? Only approved testers will be able to play.'
+      : 'Open Caleb Life to everyone signed in with i-CON? This is a public launch.')) return;
     setSaving(true);
     setError('');
-    setChecked('');
     try {
       await changeLaunch(!enabled);
     } catch (reason) {
@@ -58,46 +63,69 @@ export function CalebLifeControl() {
   }
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-gray-50 text-slate-900 dark:border-white/10 dark:bg-[#120E1D] dark:text-white p-5 flex flex-col justify-between gap-4">
-      <div className="flex items-center gap-3">
-        <Gamepad2 className="text-emerald-600" />
-        <h2 className="font-black grow">Caleb Life</h2>
-        <span role="status" className="text-xs font-bold">{saving ? 'Saving…' : status}</span>
-      </div>
-      <p className="text-xs leading-relaxed">
-        {failed ? 'Could not read launch status. Reload to retry.' : loading ? 'Waiting for the server…' :
-          !configured ? 'This site has no usable game connection. Students see the preview.' :
-          enabled && restricted ? 'This room only accepts testers. Pause public access to restore the preview for everyone else.' :
-          enabled ? 'Access is enabled for i-CON users. Check the connection if they cannot enter.' :
-          'Public launch is off. Keep it off for a private demo. Approved testers can still enter campus.'}
-      </p>
-      {!configured && <p className="text-xs">This build needs a secure VITE_CALEB_LIFE_WS address ending in /room to show Play.</p>}
-      {configured && <div className="text-xs space-y-2">
-        <button type="button" className="underline disabled:opacity-50" disabled={checking || saving}
-          onClick={check}>{checking ? 'Checking room connection…' : 'Check game server'}</button>
-        {checked && <p role="status">{restricted ? 'Tester-only room' : 'Room'} connected at {checked}. Campus version and Firebase project match. Verify sign-in on both devices.</p>}
-      </div>}
-      {error && <p role="alert" className="text-xs">{error}</p>}
-      <div className="flex items-center justify-between text-xs font-bold">
-        <a href={studentPage} target="_blank" rel="noopener noreferrer" className="underline">Student page</a>
-        <button type="button" role="switch" aria-checked={enabled} aria-label="Public launch"
-          disabled={loading || failed || saving || (!enabled && (restricted || checking || !configured))}
-          onClick={toggle} className="flex items-center gap-2 py-2 disabled:opacity-50">
-          {enabled ? 'Pause public access' : 'Launch publicly'}
-          <span className={'rounded-full w-11 p-1 ' + (enabled ? 'bg-emerald-600' : 'bg-slate-500')}>
-            <span className={'block bg-white rounded-full size-4 transition-transform ' + (enabled ? 'translate-x-5' : '')} />
-          </span>
-        </button>
-      </div>
-      <LifeTesters />
-      {configured && !enabled && !loading && !failed && (
-        <div className="space-y-2 text-xs leading-relaxed">
-          <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2.5 font-bold text-white" onClick={copyLink}>
-            Copy tester link
-          </button>
-          <p role="status" className="break-words">{copyStatus || 'Send this link after approval. It contains no account details and grants no access.'}</p>
+    <div className="life-admin">
+      <section className="life-status" aria-label="Campus availability">
+        <div className="life-row">
+          <span className="life-icon">{failed || loading ? <TriangleAlert /> : enabled ? <Globe /> : <LockKeyhole />}</span>
+          <div className="life-grow">
+            <h2>{failed ? 'Access unknown' : loading ? 'Checking access…' : enabled ? 'Public access on' : 'Private testing'}</h2>
+            <p>{failed ? 'The launch setting could not be read. Reload this page.' : loading ? 'Reading the launch setting…' :
+              enabled ? (room === 'private' ? 'This room only accepts testers. Pause public access to restore the student preview.' :
+              'Public launch is enabled for i-CON users.') :
+              'Only approved testers can play. Everyone else sees “In development”.'}</p>
+          </div>
         </div>
+        <div className="life-connection">
+          <span role="status" className={connected ? 'life-ok' : room === 'failed' ? 'life-warning' : ''}>
+            <span className="life-dot" />{connected ? 'Game room connected' :
+              room === 'checking' ? 'Checking the game room…' : 'Room connection unconfirmed'}
+          </span>
+          <button type="button" className="life-link" disabled={room === 'checking'} onClick={() => setAttempt(n => n + 1)}>
+            <RefreshCw size={14} /> {room === 'failed' ? 'Retry' : 'Recheck'}
+          </button>
+        </div>
+        {room === 'failed' && <div role="alert">
+          <p>You can still approve testers. Check the connection again before your demo.</p>
+          <details><summary>Technical details</summary>{detail}</details>
+        </div>}
+      </section>
+
+      <nav className="life-tabs" aria-label="Caleb Life sections">
+        {sections.map(label => <button key={label} type="button" aria-pressed={section === label}
+          onClick={() => setSection(label)}>{label}</button>)}
+      </nav>
+
+      {/* Keep pending addresses and individual results when reviewing other sections. */}
+      <div hidden={section !== 'Testers'}>
+        <LifeTesters>
+          {configured && privateMode && (
+            <div className="life-invite">
+              <button type="button" className="life-secondary" onClick={copyLink}>
+                {copied.startsWith('Copied') ? <Check size={16} /> : <Copy size={16} />} Copy tester link
+              </button>
+              <p role="status">{copied || 'Share after approval. The link alone does not grant access.'}</p>
+            </div>
+          )}
+        </LifeTesters>
+      </div>
+      {section === 'Players & visits' && <LifeActivity />}
+      {section === 'Public access' && (
+        <section className="life-card">
+          <h2>Public launch</h2>
+          <p>{enabled ? 'Pausing returns students to the preview. Approved testers keep their access.' :
+            room === 'private' ? 'This game room only accepts approved testers. Public launch is unavailable.' :
+            'Leave this off for private tests. Turning it on opens the game to all i-CON users.'}</p>
+          <button type="button" role="switch" aria-checked={enabled} aria-label="Public launch"
+            disabled={loading || failed || saving || (!enabled && room !== 'public')}
+            onClick={toggle} className="life-primary">
+            {saving ? 'Saving…' : enabled ? 'Pause public access' : 'Launch publicly'}
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </section>
       )}
-    </section>
+      <a className="life-link" href={studentPage} target="_blank" rel="noopener noreferrer">
+        Student page <ArrowUpRight size={16} />
+      </a>
+    </div>
   );
 }

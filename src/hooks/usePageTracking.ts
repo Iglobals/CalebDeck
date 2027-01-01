@@ -22,6 +22,7 @@ export const usePageTracking = () => {
       
       if (pathname === '/admin') return 'Admin Dashboard';
       if (pathname === '/admin/login') return 'Admin Login';
+      if (pathname === '/admin/caleb-life') return 'Caleb Life Admin';
       if (pathname === '/admin/orders') return 'Admin Orders';
       if (pathname === '/admin/riders') return 'Admin Riders';
       if (pathname === '/admin/menu') return 'Admin Menu Management';

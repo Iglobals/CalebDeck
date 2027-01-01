@@ -1,3 +1,4 @@
+import {recordVisit} from './visits.js'
 import {loadProfile} from './profile.js'
 import {campusVersion,enter,tick} from './room.js'
 import {getFirestore} from 'firebase-admin/firestore'
@@ -59,6 +60,7 @@ room.on('connection',(c,checkOnly)=>{
      sessions.set(claims.uid,c)
      const expiry=setTimeout(()=>c.close(4001),Math.max(1,claims.exp*1000-Date.now()))
      c.once('close',()=>{sessions.delete(claims.uid);clearTimeout(expiry)})
+     void recordVisit(getFirestore(),claims.uid)
      const ref=getFirestore().collection('calebLifeProfiles').doc(claims.uid)
      await loadProfile(c,ref,send,profile=>{
        if(!gate.allows(claims))return c.close(4004)
