@@ -1,3 +1,4 @@
+import { lifeAdmin } from '../../server/life-admin.js';
 import { manageLifeTester } from '../../server/life-tester.js';
 import { pilotProfile } from '../../game-server/edge/profile.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
@@ -754,11 +755,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const action = Array.isArray(req.query.action) ? req.query.action[0] : req.query.action;
 
     try {
-        if (action === 'admin-life-tester') {
+        if (action === 'admin-life-tester' || action === 'admin-life') {
             res.setHeader('Cache-Control', 'private, no-store');
             if (req.method !== 'POST') return res.status(405).end();
             const admin = await verifyAdmin(req);
             if (!admin) return res.status(403).json({ error: 'Admin access required.' });
+            if (action === 'admin-life') {
+                const data = await lifeAdmin(getAuth(), adminDb(), req.body);
+                if (!data) return res.status(400).json({ error: 'Invalid Caleb Life view.' });
+                return res.status(200).json(data);
+            }
             const result = await manageLifeTester(getAuth(), req.body, async (operation: string, uid: string) => {
                 await recordAdminActivity(adminDb(), {
                     actorUid: admin.uid, actorEmail: admin.email, actorName: admin.name,

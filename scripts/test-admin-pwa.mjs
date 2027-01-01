@@ -16,7 +16,7 @@ assert.match(read('index.html'),/href="\/manifest.json"/);
 const rewrite=config.rewrites.find(x=>x.destination==='/admin.html');
 const host=new RegExp('^'+rewrite.has[0].value+'$');
 const match=new RegExp('^'+rewrite.source+'$');
-for (const p of ['/','/admin','/admin/login','/admin/orders','/fashion/product/test']) assert.ok(match.test(p));
+for (const p of ['/','/admin','/admin/login','/admin/caleb-life','/admin/orders','/fashion/product/test']) assert.ok(match.test(p));
 for (const p of ['/__/auth/handler','/__/auth/iframe.js','/__/firebase/init.json','/api/auth/login','/assets/index.js','/admin.webmanifest','/admin-icons/icon-192.png','/admin-sw.js','/firebase-messaging-sw.js']) assert.ok(!match.test(p),p);
 assert.ok(host.test('admin.calebdeck.com')); assert.ok(!host.test('calebdeck.com')); assert.ok(!host.test('adminXcalebdeckXcom'));
 assert.ok(config.rewrites.findIndex(r=>r.source==='/__/auth/:path*') < config.rewrites.indexOf(rewrite));
@@ -24,6 +24,9 @@ assert.ok(config.rewrites.indexOf(rewrite)<config.rewrites.findIndex(r=>r.destin
 assert.match(read('src/admin-main.tsx'),/createAdminRoutes\(\)/);
 assert.match(read('src/app/adminRoutes.tsx'),/element: <AdminRoleWrapper/);
 assert.match(read('src/app/adminRoutes.tsx'),/legacy \? \[\{ path: "\/admin\/setup"/);
+assert.match(read('src/app/adminRoutes.tsx'),/path: "caleb-life".*AdminCalebLife/);
+assert.match(read('src/app/pages/admin/AdminDashboard.tsx'),/to="\/admin\/caleb-life"/);
+assert.doesNotMatch(read('src/app/pages/admin/AdminDashboard.tsx'),/CalebLifeControl/);
 assert.match(read('src/services/firebase.ts'),/isAdminHost\(\) \? "admin\.calebdeck\.com"/);
 assert.match(read('src/services/messaging.ts'),/isAdminHost\(\) \? '\/admin-sw.js'/);
 assert.doesNotMatch(read('public/admin-sw.js'),/caches\./);

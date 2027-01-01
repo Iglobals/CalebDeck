@@ -27,7 +27,7 @@ async function test(){
       const page=location.pathname==='/admin'?<CalebLifeControl/>:<CalebLifePage/>
       createRoot(document.getElementById('root')).render(<BrowserRouter>{page}</BrowserRouter>)
     `},
-    define:{'import.meta.env.VITE_CALEB_LIFE_WS':JSON.stringify('wss://pilot.example/room')},
+    loader:{'.css':'empty'},define:{'import.meta.env.VITE_CALEB_LIFE_WS':JSON.stringify('wss://pilot.example/room')},
     plugins:[{name:'demo',setup(b){
       b.onResolve({filter:/\/(AuthContext|MartCartContext|messaging|SEO|firebase|firestore)$/},args=>(
         {path:args.path.split('/').pop(),namespace:'demo'}))
@@ -42,6 +42,7 @@ async function test(){
     page.on('pageerror',e=>errors.push(e.message))
     await page.route('**/*',route=>{
       const url=new URL(route.request().url())
+      if(url.pathname==='/api/auth/admin-life')return route.fulfill({json:{testers:[],next:null}})
       if(url.pathname==='/assets/caleb-life/campus-dusk.svg')
         return route.fulfill({path:path.resolve('public'+url.pathname)})
       if(url.pathname==='/assets/caleb-life/index.html')
@@ -82,18 +83,20 @@ async function test(){
     const home='https://calebdeck.com/caleb-life'
     const link=home+'?pilot=1'
     await visit(admin,'admin')
-    await button('Check game server').click()
-    await page.getByText(/Tester-only room connected/).waitFor()
+    await page.getByText('Game room connected').waitFor()
+    await button('Public access').click()
     assert(await launch.isDisabled())
     assert.equal(await launch.getAttribute('aria-checked'),'false')
+    await button('Testers').click()
     await button('Copy tester link').click()
     assert.equal(await page.evaluate(()=>window.copied),link)
     assert.equal(await page.getByText('Student page').getAttribute('href'),home)
     assert.equal(await page.evaluate(()=>window.writes),0)
     await visit(admin,'admin',true)
-    await button('Check game server').click()
-    await page.getByText(/Tester-only room connected/).waitFor()
+    await page.getByText('Game room connected').waitFor()
+    await button('Public access').click()
     assert(await launch.isEnabled()) // Must still be able to pause.
+    await button('Testers').click()
     assert.equal(await button('Copy tester link').count(),0)
     await visit(link)
     const href=await page.getByRole('link',{name:'Sign in with i-CON'}).getAttribute('href')

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Logo } from '../../components/design-system/Logo';
 import {
   LayoutDashboard,
+  Gamepad2,
   ShoppingBag,
   Users,
   BarChart3,
@@ -73,6 +74,12 @@ const SEARCHABLE_ITEMS = [
     label: 'CalebDeck Business (Vendors & Listings)',
     keywords: ['business', 'vendor', 'campus brand', 'free listing', 'subscription', 'referrals', 'payments'],
     path: '/admin/business',
+    category: 'Active Products',
+  },
+  {
+    label: 'Caleb Life',
+    keywords: ['campus', 'games', 'players', 'visits', 'testers', 'playtest', 'launch'],
+    path: '/admin/caleb-life',
     category: 'Active Products',
   },
   {
@@ -160,6 +167,7 @@ const ROUTE_SUBTITLES: Record<string, string> = {
   '/admin/analytics': 'Performance metrics across active products and preserved historical Chapter I records.',
   '/admin/fashion/orders': 'Manage active CalebDeck Fashion batch orders, procurement stages, and customer fulfillment.',
   '/admin/fashion': 'Curate apparel, footwear, accessories, sizing, and category availability for CalebDeck Fashion.',
+  '/admin/caleb-life': 'Manage testers, review player activity and control public access.',
   '/admin/business': 'Manage student brand onboarding, free-listing entitlements, product visibility, and payment records.',
   '/admin/settings': 'Configure CalebDeck Business commercial rules, Fashion schedules, campus hostels, and announcements.',
   '/admin/directory': 'Inspect registered i-CON user accounts, contact details, and wallet balances.',
@@ -253,6 +261,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           path: '/admin/business',
           icon: <Store className="w-4 h-4" />,
           label: 'CalebDeck Business',
+        },
+        {
+          id: 'caleb-life',
+          path: '/admin/caleb-life',
+          icon: <Gamepad2 className="w-4 h-4" />,
+          label: 'Caleb Life',
         },
       ],
     },
@@ -603,7 +617,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 />
                 <input
                   type="text"
-                  placeholder="Jump to Fashion, Business config, i-CONs, or Archive..."
+                  placeholder="Jump to any admin page…"
                   value={globalSearch}
                   onChange={(e) => setGlobalSearch(e.target.value)}
                   onFocus={() => setSearchFocused(true)}

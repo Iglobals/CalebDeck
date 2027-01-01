@@ -1,4 +1,5 @@
 import {savedProfile} from '../profile.js'
+import {recordVisit} from '../visits.js'
 import {currentPilot} from '../access.js'
 
 // The caller supplies only a Firebase ID token and (on save) game preferences.
@@ -13,6 +14,18 @@ export async function pilotProfile(auth,db,token,body){
    profile=savedProfile(body.profile)
    if(!profile)return {status:400}
    await ref.set(profile)
- }else profile=savedProfile((await ref.get()).data())
+ }else {
+   const snapshot=await ref.get()
+   profile=savedProfile(snapshot.data())
+   // Analytics are best effort. Leave the room's login deadline available
+   // for authentication even if the activity collection is slow.
+   let timer
+   try{
+     await Promise.race([
+       recordVisit(db,claims.uid),
+       new Promise(resolve=>{timer=setTimeout(resolve,750)})
+     ])
+   }finally{clearTimeout(timer)}
+ }
  return {status:200,data:{uid:claims.uid,exp:claims.exp,profile}}
 }
