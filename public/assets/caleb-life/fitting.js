@@ -8,9 +8,9 @@ const backdrop=document.createElement('canvas')
 backdrop.width=backdrop.height=512
 const ctx=backdrop.getContext('2d')
 const glow=ctx.createRadialGradient(256,224,40,256,216,364)
-glow.addColorStop(0,'#d6d2c4')
-glow.addColorStop(.56,'#7c9291')
-glow.addColorStop(1,'#253c40')
+glow.addColorStop(0,'#ffffff')
+glow.addColorStop(.56,'#d3eee7')
+glow.addColorStop(1,'#88afca')
 ctx.fillStyle=glow
 ctx.fillRect(0,0,512,512)
 stage.background=new T.CanvasTexture(backdrop)
@@ -19,15 +19,18 @@ const stand=new T.Mesh(new T.CylinderGeometry(.84,.89,.13,64),new T.MeshStandard
 stand.position.y=-.065;stage.add(stand)
 const studio=document.querySelector('#studio')
 let headset,preview,draft,rotation,zoom=false,motion=0,previous=0
-const categories=['Skin tone','Outfit','Hair','Accessories']
-const names=[['Cocoa','Ebony','Chestnut','Honey'],['Varsity','Hoodie','Berry','Formal'],['Coils','Fade','Puffs','Braids'],['None','Frames','Cap','Both']]
+const categories=['Skin','Outfit','Hair','Extras','Face','Eyes','Brows','Nose','Mouth','Ears','Build']
+const names=[['Cocoa','Ebony','Chestnut','Honey'],['Varsity','Hoodie','Berry','Formal'],['Coils','Fade','Puffs','Braids'],['None','Frames','Cap','Both'],
+ ['Oval','Round','Long','Wide'],['Classic','Open','Almond','Close'],['Natural','Bold','Angled','Raised'],
+ ['Classic','Broad','Long','Full'],['Smile','Bright','Small','Relaxed'],['Classic','Small','Wide','Long'],
+ ['Regular','Slim','Broad','Solid']]
 function refresh(){
  if(preview)release(preview.body)
  preview=model(stage,draft,true);preview.phones.visible=headset
  studio.querySelectorAll('[data-index]').forEach(b=>b.setAttribute('aria-pressed',draft[+b.dataset.index]===+b.dataset.choice))
 }
 export function fitting(look,save){
- headset=localStorage.rushHeadset==='on';draft=[...look];rotation=Math.PI-.23;zoom=false;motion=0;previous=0
+ headset=localStorage.rushHeadset==='on';draft=categories.map((_,i)=>look[i]??0);rotation=Math.PI-.23;zoom=false;motion=0;previous=0
  studio.innerHTML='<div id="styler"><small>CALEBLIFE &nbsp; / &nbsp; WARDROBE</small><h2>Your look</h2><div id="options"></div><div class="pair"><button id="cancel">Cancel</button><button id="wear">Save look</button></div></div><div id="rotate"><button aria-label="Turn left">↶</button><button>Face</button><button aria-label="Turn right">↷</button><button id="motion">Walk</button></div>'
  const find=s=>studio.querySelector(s)
  const row=find('#options')
@@ -52,7 +55,7 @@ export function fitting(look,save){
   tab.onclick=()=>{
    Array.from(tabs.children).forEach((item,index)=>item.setAttribute('aria-pressed',index===i))
    row.querySelectorAll('.choices').forEach((group,index)=>group.hidden=index!==i)
-   zoom=i!==1
+   zoom=i!==1&&i!==10
    toggle.textContent=zoom?'Full look':'Face'
   }
   const choices=document.createElement('div');choices.className='choices';row.append(choices)
@@ -83,7 +86,7 @@ export function fitting(look,save){
   gear.textContent='★ Gold headphones'
   gear.setAttribute('aria-pressed',headset)
   gear.onclick=()=>{headset=!headset;preview.phones.visible=headset;gear.setAttribute('aria-pressed',headset)}
-  row.lastChild.append(gear)
+  row.children[3].append(gear)
  }
  find('#wear').onclick=()=>{localStorage.rushHeadset=headset?'on':'off';save(draft,headset);closeStudio()}
  find('#cancel').onclick=closeStudio
@@ -106,7 +109,7 @@ export function renderStudio(r,t){
  preview.body.rotation.y=rotation+.075*Math.sin(t*1.9)
  const dt=Math.min(.08,t-previous)
  previous=t
- const travel=dt*[0,3.8,6.4][motion]
+ const travel=dt*[0,2.15,4.6][motion]
  pose(preview,t,stride(preview,dt,travel,motion===2))
  r.setViewport(0,innerHeight-height,width,height)
  r.render(stage,lens);r.setViewport(0,0,innerWidth,innerHeight)

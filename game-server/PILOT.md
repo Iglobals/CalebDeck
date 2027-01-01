@@ -8,7 +8,7 @@ PRD §21.1, GDD Phases 0–1 and Technical Build Blueprint Gate 2 put the two-st
 | --- | --- | --- |
 | Two players see one another move | `checks/meeting.cjs` opens two Chromium browsers, tracks the other avatar's visible name tag in Three.js, moves each joystick, exchanges area chat and checks departure. | Meet at Main Gate on two physical devices on different networks. Check motion and camera response on iPhone 13 in Safari and the in-app browser. |
 | Returning student keeps an identity | The demo Auth and Firestore tests check separate profiles, nickname, bunk, outfit and decor, and reject non-testers while paused. | Test real i-CON login, return to campus, reload, leave and sign out. Confirm the university's eligibility rule. A verified email and a default student role alone do not establish enrolment. |
-| Playable destinations and interaction | Check the Main Gate, David Hall, New Cafeteria and Multipurpose Hall, plus Library and School Building. Run the movement, collision, chat and Ayo tests. | Walk together to New Cafeteria, sit at the table, play a friend, then rejoin after a network interruption. |
+| Playable destinations and interaction | Check the Main Gate, David Hall, New Cafeteria and Multipurpose Hall, plus University Library and JUPEB Building. Run the movement, collision, chat and Ayo tests. | Walk together to New Cafeteria, sit at the table, play a friend, then rejoin after a network interruption. |
 
 Keep public launch paused for this trial. Use a reviewed pilot-only room, its trusted WebSocket address on both builds and two explicitly approved testers. Verify another signed-in account still sees the teaser. Record device, browser, network, build and pass or failure for each step without recording tokens or student details.
 
@@ -220,28 +220,40 @@ npx -y firebase-tools@latest emulators:exec --project demo-caleb-life --config f
 ```
 From the repository root run `node game-server/checks/admin.cjs` with Playwright and Chromium available for the isolated UI test.
 
-### Campus geography review
+### Shared campus v2
 
-Open Campus or the campus map and select **3D campus tour · Solo preview**.
-Walk next follows the roads. All stops offers a guided walk or an immediate view.
-Drag to rotate the camera and switch to aerial view to check the branches.
-Back to game returns to the connected room. The tour has no rewards, interiors
-or player interactions and sends no tour coordinates to the room.
+The main gate is now the spawn point. The client, Node room and Cloudflare
+Worker must come from the same revision. The welcome packet includes
+`campus: 2`. Before promoting the site, deploy the reviewed room bundle,
+reconnect pilot clients and confirm the v2 greeting. A v2 client displays
+an update notice on a v1 room. Roll back the room and site together.
+Keep the public launch flag unchanged.
+
+* **Map** opens the live route map. Pan, zoom, tap a pin or use the place
+  picker. Names controls both map labels and floating markers. Directions
+  draws a trail. Walk here and Walk inside use the authoritative room.
+* **Campus** provides direct entry walks to University Library, David Hall,
+  New Cafeteria, Multipurpose Hall and JUPEB. The teaching room uses JUPEB.
+  The other locations currently have exterior approaches. Only the server
+  can allocate Ayo and bunk seats.
+* **Avatar** stores four base appearance choices plus seven optional face
+  and build presets. Existing four-value profiles still load. Room entry and
+  edits synchronize the extra choices outside the 12-byte movement stream.
+* **Phone → Settings → Graphics** switches between Balanced and Cinematic.
+  Balanced is the touch default. Check Blue hour in Camera to see the lamps
+  and the optional half-resolution planar reflection and bloom pass.
+  Compare sustained frame times and temperature on a physical phone.
 
 The source is the student walkthrough in *Caleb Life Campus World Specification
 v1.0*. Preserve the CL001–CL032 IDs in `public/assets/caleb-life/tour-map.js`.
 The road nodes and facades use relative scene units. The two cafeterias share
-CL023, sports share the field approach and the ATM shares the bank approach.
-CL030 stays in the directory without a route until Praise Hall is located.
+CL023. The sports grounds and ATM have their own approaches. CL030 stays in
+the picker without a route until Praise Hall is located. Refine the hostel
+names and order, library turns, road dimensions, sports layout, chapel and
+facades as visual references arrive.
 
-Before replacing the pilot geography, check the hostel names and order
-(including Esme), the Mascom and library turns, distances, road widths,
-orientation, sports layout, chapel position and construction status against
-a campus walk and visual references. Verify building elevations and entrances.
-Migrate room collision, existing interiors, spawn points, activity triggers
-and navigation together and test with two accounts before enabling shared play.
-
-Run `node game-server/tour.test.js` from the repository root. For a touch smoke
-test, start `node game-server/checks/preview.mjs` and run
-`node game-server/checks/tour.cjs` with Playwright and Chromium installed.
+Run `npm test` in game-server. From the repository root start
+`node game-server/checks/preview.mjs` then run
+`node game-server/checks/tour.cjs` and `node game-server/checks/meeting.cjs`
+with Playwright and Chromium installed. Use a fresh disposable room per test.
 Set CHROMIUM_PATH if using a system browser. SHOT_DIR optionally saves images.

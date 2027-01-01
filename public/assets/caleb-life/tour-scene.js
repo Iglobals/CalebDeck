@@ -1,20 +1,19 @@
-import {edges,junctions,locations} from './tour-map.js'
+import {edges,junctions,locations,blocks,trees} from './tour-map.js'
 
-export function tourScene(T){
- const scene=new T.Scene(),pi=Math.PI
- scene.background=new T.Color(0xaadffa)
- scene.fog=new T.FogExp2(0xf8f1dd,.011)
- const sun=new T.DirectionalLight(0xffe6be,2.1)
- sun.position.set(-40,70,32)
- scene.add(new T.HemisphereLight(0xf4fbff,0xffddca,1.95),sun)
+export function buildCampus(T,scene,panes){
+ const pi=Math.PI
+ const ground=new T.Group(),lamps=[]
+ scene.add(ground)
  const cube=new T.BoxGeometry(),disk=new T.CylinderGeometry(1,1,1,32)
  const canopy=new T.DodecahedronGeometry(1,0),post=new T.CylinderGeometry(1,1,1,8)
- const batches=new Map(),o=new T.Object3D()
- const sand=0xf3d6a3,white=0xfff4df,navy=0x183657,red=0xac4635,glass=0x255069,green=0x4e9858
+ const batches=new Map(),paving=new Map(),o=new T.Object3D()
+ const sand=0xe7c799,white=0xfff4df,navy=0x183657,red=0xac4635,glass=0x255069,green=0x4e9858
  function shape(g,c,x,y,z,w,h,d,a=0){
-  if(!batches.has(g))batches.set(g,[])
+  const batch=y<=.04&&h<=.34?paving:batches
+  if(!batch.has(g))batch.set(g,[])
   o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.y=a;o.updateMatrix()
-  batches.get(g).push([o.matrix.clone(),c])
+  if(c===glass&&y>1.5&&w<2&&d<2)panes.push({matrixWorld:o.matrix.clone()})
+  batch.get(g).push([o.matrix.clone(),c])
  }
  const box=(...args)=>shape(cube,...args)
  function sign(text,x,y,z,w,a,bg='#112e4c'){
@@ -29,12 +28,12 @@ export function tourScene(T){
   const m=new T.Mesh(new T.PlaneGeometry(w,w*.1875),new T.MeshBasicMaterial({map}))
   m.position.set(x,y,z);m.rotation.y=a;scene.add(m)
  }
- box(0x89ba68,48,-.21,-20,420,.34,340)
+ box(0x729654,48,-.21,-20,420,.34,340)
  // Broad paved shoulders and a continuous central lane. Leave the island clear.
  for(const [a,b] of edges){
   const [x,z]=junctions[a],[u,v]=junctions[b],d=Math.hypot(x-u,z-v)
   const angle=Math.atan2(u-x,v-z)
-  for(const [w,y,c] of [[8,0,0xe7c699],[5.9,.025,0x52606a]]){
+  for(const [w,y,c] of [[8,0,0xc8b495],[5.9,.025,0x40484f]]){
    box(c,(x+u)/2,y-.04,(z+v)/2,w,.08,d+.1,angle)
    for(const [tx,tz] of [[x,z],[u,v]])shape(disk,c,tx,y-.04,tz,w/2,.08,w/2)
   }
@@ -67,7 +66,7 @@ export function tourScene(T){
   const floors=type==='food'?1:type==='david'||type==='admin'?3:2
   const h=floors*3.1,feature=['admin','library','david','hall'].includes(type)
   const accent=type==='bank'?0xa82830:type==='david'?0x156253:feature?navy:0x99412d
-  local(0x61894e,.5,.001,-2.6,width+2,.06,8.8)
+  local(0x577447,.5,.001,-2.6,width+2,.06,8.8)
   local(0xe5c69d,0,.024,2,3,.05,5)
   local(sand,0,h/2,-3,width,h,6)
   local(accent,0,.34,.01,width,.65,.09)
@@ -86,7 +85,7 @@ export function tourScene(T){
     local(glass,side*width/2,y+1.72,-k,.12,1.48,1.35)
   }
   for(let i=0;i<6;i++)local(i%2?0xbd523e:red,0,h+i*.2,-3,width+1-i*.9,.24,7-i)
-  local(glass,0,1.34,.08,2.2,2.68,.14)
+  local(site.room?0x121d23:glass,0,1.34,.08,2.2,2.68,.14)
   local(white,0,1.32,.17,.08,2.66,.07)
   for(const side of [-1,1]){
    local(accent,side*(width/2-.25),h/2,.11,.5,h,.35)
@@ -103,19 +102,13 @@ export function tourScene(T){
    local(white,-2,.78,1,.56,.08,.07)
   }
  }
- for(const p of locations){
-  if(!p.front||['circle','gate','sport','atm','field'].includes(p.asset))continue
-  if(p.asset==='site'){
-   const [x,z]=p.front
-   for(let i=-5;i<=5;i+=2)box(sand,x+i,2,z,.5,4,.5)
-   box(white,x,4,z,11,.4,.6)
-   sign('Chapel site',x,2.9,z-.3,7,pi)
-  }else if(p.asset==='food'){
-   const [x,z,q]=p.front
-   building(p,[x-7,z,q],'Old Cafeteria',9)
-   building(p,[x+4,z,q],'New Cafeteria',10)
-  }else building(p,p.front,p.name,({admin:15,hall:15,david:11,library:14})[p.asset]||9)
+ for(const {site,room,name,front,width} of blocks){
+  building({...site,room},front,name,width)
  }
+ const [x,z]=locations.find(p=>p.asset==='site').front
+ for(let i=-5;i<=5;i+=2)box(sand,x+i,2,z,.5,4,.5)
+ box(white,x,4,z,11,.4,.6)
+ sign('Chapel site',x,2.9,z-.3,7,pi)
  // Illustrative athletics layout, all four sports share a single field stop.
  const [fx,fz]=locations.find(p=>p.asset==='field').front
  const turf=(c,x,z,w,d,y=.04)=>box(c,fx+x,y,fz+z,w,.01,d)
@@ -144,20 +137,32 @@ export function tourScene(T){
   shape(canopy,k%2?0x307d50:0x408844,x,3.65,z,1.8,2+k%3*.32,1.9)
   shape(canopy,0x6fa445,x-.48,4.72,z+.34,1.28,1.55,1.31)
  }
+ for(const [x,z] of trees)tree(x,z,Math.abs(x+z))
  for(const side of [-1,1]){
-  for(const z of [33,20,10])tree(side*6,z,z)
-  for(let x=8;x<151;x+=6){
-   if([21,36,64].every(v=>Math.abs(x-v)>4)&&!locations.some(p=>p.front&&Math.abs(x-p.front[0])<2&&p.front[1]*side>0))
-    tree(x,side*6,x)
-  }
-  for(let z=-9;z>-76;z-=8)if(Math.abs(z+30)>5&&Math.abs(z+46)>4)tree(21+side*5,z,-z)
   for(let i=0;i<48;i++)tree(-56+i*4.6,side===1?55:-98,i)
   for(let i=0;i<26;i++)tree(side===1?161:-53,-94+i*5.6,i)
  }
- for(const [g,items] of batches){
-  const mesh=new T.InstancedMesh(g,new T.MeshLambertMaterial({flatShading:true}),items.length)
-  items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
-  scene.add(mesh)
+ // Paired walkway lights and benches, spaced clear of the entrances.
+ for(const [x,z] of [[-4,31],[4,21],[-4,11],[17,-19],[25,-37],[17,-61],...[14,32,50,74,90,107,128,144].map((x,i)=>[x,i%2?4:-4])]){
+  shape(post,0x213142,x,2.4,z,.075,4.8,.075)
+  shape(post,0x283744,x,.28,z,.17,.56,.17)
+  box(0x223546,x,4.86,z,.75,.14,.75)
+  box(0xffedb5,x,4.66,z,.48,.32,.48)
+  lamps.push([x,4.6,z])
  }
- return scene
+ for(const [x,z] of [[-5,16],[-5,30],[46,6],[57,-6],[99,-6],[135,-6]]){
+  for(let i=-1;i<=1;i++)box(0x985537,x,.54,z+.18*i,2,.1,.15)
+  for(const s of [-1,1])box(navy,x+.8*s,.27,z,.11,.54,.5)
+  for(let i=0;i<2;i++)box(0xa86740,x,.74+i*.2,z-.27,2,.15,.08)
+ }
+ const create=(parent,batch,material)=>{
+  for(const [g,items] of batch){
+   const mesh=new T.InstancedMesh(g,material,items.length)
+   items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color))})
+   mesh.castShadow=parent!==ground;mesh.receiveShadow=true
+   parent.add(mesh)
+  }
+ }
+ create(scene,batches,new T.MeshStandardMaterial({roughness:.84,flatShading:true}))
+ return {ground,lamps,pave:material=>create(ground,paving,material)}
 }

@@ -23,7 +23,7 @@ gcloud artifacts repositories describe "$REGISTRY" --location "$REGION" --projec
 gcloud iam service-accounts describe "$ROOM_IDENTITY" --project "$PROJECT_ID" >/dev/null
 dir=$(mktemp -d)
 trap 'rm -rf -- "$dir"' EXIT
-git archive "$revision" package.json game-server public/assets/caleb-life/{world,routes}.js | tar -x -C "$dir"
+git archive "$revision" package.json game-server public/assets/caleb-life/{world,routes,tour-map}.js | tar -x -C "$dir"
 cp "$dir/game-server/Dockerfile" "$dir/Dockerfile"
 cp "$dir/game-server/Dockerfile.dockerignore" "$dir/.dockerignore"
 gcloud builds submit "$dir" --project "$PROJECT_ID" --region "$REGION" --tag "$image"

@@ -64,7 +64,8 @@ async function check() {
     await button('Jobs').tap()
     await button('Accept job · +30 CC').tap()
     for(const place of ['New Cafeteria','Library']){
-      await page.locator('#place').filter({hasText:place}).waitFor()
+      await page.locator('#place').filter({hasText:place}).waitFor({timeout:90000})
+      await button('Take photo').waitFor({timeout:90000})
       await button('Take photo').tap()
       console.log('Photographed',place)
     }

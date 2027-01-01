@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {relay} from './chat.js'
 
 test('room chat uses server identity and area, nearby crosses area boundaries',()=>{
-  const clients=[0,8,9].map((z,id)=>({p:{x:0,z:20-z,id}}))
+  const clients=[0,8,9].map((z,id)=>({p:{x:0,z:46-z,id}}))
   const packets=[]
   const send=(peer,m)=>packets.push([peer.p.id,m])
   const post=(scope,now)=>relay(clients[0],clients,{chat:' yo ',from:80,area:5,scope},send,now)
@@ -16,9 +16,9 @@ test('room chat uses server identity and area, nearby crosses area boundaries',(
   packets.length=0
   post('area',1200)
   assert.deepEqual(packets.map(([id])=>id),[0,1,2])
-  clients[1].p.z=9
-  clients[0].p.z=12
-  clients[1].p.x=6
+  clients[1].p.z=29
+  clients[0].p.z=36
+  clients[1].p.x=3
   packets.length=0
   post('area',2400)
   assert.deepEqual(packets.map(([id])=>id),[0,2])

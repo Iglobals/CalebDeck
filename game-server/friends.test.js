@@ -5,7 +5,7 @@ import {attachFriends} from './friends.js'
 import {relay} from './chat.js'
 
 function setup(){
-  const clients=[1,2,3].map(id=>Object.assign(new EventEmitter(),{p:{id,x:0,z:16},readyState:1,inbox:[]}))
+  const clients=[1,2,3].map(id=>Object.assign(new EventEmitter(),{p:{id,x:0,z:46},readyState:1,inbox:[]}))
   const send=(peer,m)=>peer.inbox.push(m)
   for(const c of clients) c.post=attachFriends(c,{clients},send)
   return {clients,send}

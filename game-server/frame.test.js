@@ -24,7 +24,7 @@ test('CalebDeck can embed the game, while other origins cannot',()=>{
 })
 
 test('unversioned game files revalidate without changing other asset caching',()=>{
-  for(const file of ['index.html','game.js','phone.js','phone.css','hud.css','camera-mode.js','daylight.js','camera.css','campus-dusk.svg']){
+  for(const file of ['index.html','game.js','phone.js','phone.css','hud.css','camera-mode.js','daylight.js','camera.css','campus-dusk.svg','campus.css','atmosphere.js','campus.js','tour-map.js','tour-scene.js']){
     const path='/assets/caleb-life/'+file
     assert.deepEqual(values(path,'Cache-Control'),['public, max-age=0, must-revalidate'])
     assert.ok(read('public'+path))

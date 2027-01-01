@@ -108,6 +108,9 @@ export function makePhone({openCamera,settings,avatar,playAyo,sprint,schedule,me
    info.ariaLabel='My day'
    add(info,'span','Day '+schedule().days+'  ·  '+location())
    add(info,'time',clock.textContent)
+   const stats=add(content,'div','','phoneInfo')
+   add(stats,'span',schedule().energy+'% energy')
+   add(stats,'span',$('online').textContent)
    const widget=button('',jobs,content)
    widget.className='jobWidget'
    widget.innerHTML=icon('M3 6h5l2-3h4l2 3h5v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0')
@@ -115,9 +118,21 @@ export function makePhone({openCamera,settings,avatar,playAyo,sprint,schedule,me
    add(summary,'span',task()?'Shot '+(state.step+1)+' of 2':'Campus job')
    add(summary,'div',task()?places[task()][0]:'Photo assignment')
    add(widget,'span','+30 CC')
+   const search=add(content,'input','','appSearch')
+   search.type='search';search.placeholder='Search apps';search.ariaLabel='Search apps'
    const grid=add(content,'div','','apps')
    const tray=add(content,'div','','apps appDock')
    const actions=[jobs,store,gallery,inbox,playAyo,sprint,avatar,settings,wallet,travel,()=>social.chat(),()=>social.people()]
+   const empty=add(content,'p','No apps found')
+   empty.hidden=true
+   search.oninput=()=>{
+    const query=search.value.toLowerCase().trim()
+    for(const group of [grid,tray]){
+     for(const b of group.children)b.hidden=!b.textContent.toLowerCase().includes(query)
+     group.hidden=![...group.children].some(b=>!b.hidden)
+    }
+    empty.hidden=!(grid.hidden&&tray.hidden)
+   }
    const alerts=social.inbox().alerts
    apps.forEach(([label,path,light,dark],i)=>{
      const tile=button('',actions[i],i<8?grid:tray)

@@ -1,4 +1,5 @@
-import {route,distance,stops} from '../public/assets/caleb-life/routes.js'
+import {sitesBySlot} from '../public/assets/caleb-life/tour-map.js'
+import {route,distance,stops,publicStop,slot} from '../public/assets/caleb-life/routes.js'
 import {facing,inside} from '../public/assets/caleb-life/world.js'
 
 export function setupWalking(c,room,send){
@@ -19,7 +20,7 @@ export function setupWalking(c,room,send){
     cancel()
     c.path=path.slice(1)
     c.destination=index
-    if(index>=11)c.seat=index
+    if(index>=11&&index<=16)c.seat=index
     return true
   }
   c.atTable=()=>[11,12].includes(c.seat)&&!c.path
@@ -36,14 +37,14 @@ export function setupWalking(c,room,send){
       const options=table?[11,12]:c.bunk===undefined?[13,14]:[13+c.bunk%4]
       walk=!table&&c.bunk!==undefined?options[0]:options.find(c.seatFree)
       if(!walk)return send(c,{walkNotice:'Both places are taken.'})
-    }else if(!Number.isInteger(walk)||walk<0||walk>10)return
+    }else if(!publicStop(walk))return
     if(!c.walkTo(walk))send(c,{walkNotice:'Move clear of the wall and try again.'})
     else send(c,{walking:walk})
   }
 }
 export function walkTick(c){
   const {p,path,destination}=c
-  const next=path[0],d=distance(p,next),ratio=d?Math.min(1,.22/d):1
+  const next=path[0],d=distance(p,next),ratio=d?Math.min(1,.18/d):1
   if(d>.001)p.a=Math.atan2(p.x-next.x,p.z-next.z)
   p.x+=(next.x-p.x)*ratio
   p.z+=(next.z-p.z)*ratio
@@ -52,10 +53,11 @@ export function walkTick(c){
   if(path.length)return
   c.path=null
   p.move=false
-  const i=destination>5?destination-5:destination
-  p.a=facing(i)+(destination>=1&&destination<=5?Math.PI:0)
+  const i=slot(destination)
+  if(i<=5)p.a=facing(i)
+  else {const [x,z]=sitesBySlot[i].front;p.a=Math.atan2(p.x-x,p.z-z)}
   if(c.seat){
-    p.a=c.seat===11?0:c.seat===12?Math.PI:c.seat%2?Math.PI:0
+    p.a=facing(c.seat<=12?3:2)+(c.seat<=12?(c.seat===11?-1:1):c.seat%2?1:-1)*Math.PI/2
     p.emote='Sit'
     c.until=Infinity
   }

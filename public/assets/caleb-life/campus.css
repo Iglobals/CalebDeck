@@ -1,0 +1,96 @@
+:root{--paper:#fffffff5;--deep:#182833;--lake:#126456;--tint:#d3f4e7}
+header .statusBar,header .here,header #help,body #activities,body #exitRoom,body footer nav,footer #phone,header #openCamera{
+ background:var(--paper);color:var(--deep);border:1px solid #0f2d4121;box-shadow:0 4px 15px #142f481f
+}
+header .statusBar{width:min(46vw,620px);justify-content:space-between}
+header .statusBar #day{color:var(--deep)}
+#day>svg{color:#ed9224}
+header #gameTime,.here #online{color:#556573}
+header #place{max-width:160px;text-overflow:ellipsis;overflow:hidden}
+header #place:after{border-color:var(--lake)}
+header .charge,#online:before,body #activities svg{color:var(--lake)}
+header .charge{border-color:#14223521}
+header .statusBar #balance{background:var(--tint);color:#0a4738}
+header .statusBar #balance:hover{background:#baecda}
+body footer nav button,body footer nav button:first-child{color:#283849;background:transparent}
+body footer nav button:first-child,body footer nav button:hover{background:var(--tint);color:var(--lake)}
+#openAtlas{grid-column:1/-1;background:#b9efdf;color:#133734;font-weight:700}
+#landmarks{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#landmarks button{position:absolute;left:0;top:0;pointer-events:auto;border-radius:24px;background:#142730ed;color:white;font:650 12px system-ui;border:1px solid #fff7;padding:7px 12px;box-shadow:0 3px 12px #13253335}
+#landmarks button:after{content:'';position:absolute;left:calc(50% - 5px);bottom:-9px;width:10px;height:10px;background:var(--pin);border-radius:50%;border:2px solid white}
+body:is(.editing,.racing,.indoors) #landmarks,body:has(dialog[open],#viewfinder:not([hidden])) #landmarks{display:none}
+dialog:has(.atlas){position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100dvh;margin:0;border:0;border-radius:0;overflow:hidden;padding:0;background:#d4e4c8;color:var(--deep)}
+dialog:has(.atlas) h2{position:absolute;clip-path:inset(50%)}
+dialog:has(.atlas) #close,.atlas button,.atlas select{background:white;color:var(--deep);border:0;box-shadow:0 2px 12px #172e4026;border-radius:24px;font:650 14px system-ui;height:44px;margin:0;padding:0 15px}
+dialog:has(.atlas) #close{position:absolute;top:var(--top);right:var(--edge);z-index:2;font-size:24px;padding:0;width:44px}
+.atlas #plan{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;border-radius:0;max-height:none}
+.mapTop,.mapSheet,.atlas .zoom{position:absolute;display:flex;gap:8px}
+.mapTop{top:var(--top);left:var(--edge);right:calc(var(--edge) + 52px);justify-content:center}
+.mapTop select{max-width:260px;min-width:0;flex:1;text-overflow:ellipsis;outline-offset:2px}
+.atlas .zoom{flex-direction:column;right:var(--edge);top:calc(var(--top) + 61px);gap:6px}
+.atlas .zoom button{width:42px;height:42px;padding:0;font-size:22px}
+.atlas #names[aria-pressed=true]{color:white;background:var(--lake)}
+.mapSheet{padding:18px 20px;bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(440px,94vw);background:var(--paper);border-radius:26px;box-shadow:0 9px 30px #11253326;flex-direction:column;gap:3px}
+.atlas #mapName{font:720 22px/1.25 system-ui;letter-spacing:-.8px}
+.atlas #details{font:650 12px system-ui;color:var(--lake);text-align:left;padding:0}
+.atlas #choices{display:flex;gap:6px;margin-top:10px}
+.atlas #choices button{flex:1;padding:0 7px;background:#eaf0f2;font-size:13px;box-shadow:none}
+.atlas #choices #walk{background:var(--lake);color:white;flex:1.25}
+@media(max-width:900px){header .statusBar{width:min(100%,420px)}}
+@media(max-height:540px){header .statusBar{width:auto}.mapSheet{left:var(--edge);transform:none;width:46vw;padding:12px 15px}.atlas .zoom{top:auto;bottom:var(--bottom)}header #place{max-width:115px}.atlas #mapName{font-size:17px}}
+dialog:has(.handset)::backdrop,dialog:has(.social)::backdrop{background:#1723334a;backdrop-filter:blur(5px)}
+.homeScreen .clockWidget{display:flex;align-items:flex-start;align-self:stretch;margin:12px 0 0;gap:0}
+.homeScreen .clockWidget time{order:-1;font-size:clamp(40px,7dvh,62px);font-weight:580}
+.homeScreen .phoneInfo{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.phoneInfo span{background:#12162b61;border-radius:24px;padding:7px 11px;font-size:12px}
+.homeScreen .appSearch{margin:12px 0 0;background:#ffffff30;border:1px solid #ffffff47;color:white;font-size:16px;padding:9px 14px;border-radius:25px}
+.appSearch::placeholder{color:#fff}
+.homeScreen .apps button[hidden],.homeScreen .apps[hidden]{display:none}
+.homeScreen .jobWidget{margin-top:10px}
+#studio #styler{background:#fff;color:#132638;border:0;box-shadow:0 8px 42px #15324840}
+#studio #styler small{display:none}
+#studio #styleTabs{overflow:auto;border:0;scrollbar-width:none;gap:5px;flex-wrap:wrap}
+#studio #styleTabs button,#studio .choices button,#studio #cancel{background:#eff2f5;border-radius:15px;color:#364753;border:1px solid transparent;padding:9px 10px;flex:none}
+#studio #styleTabs button[aria-pressed=true],#studio #wear{background:var(--deep);color:white;border:0}
+#studio .choices button[aria-pressed=true]{background:var(--tint);color:#123e36;border-color:var(--lake)}
+#studio .choices button{min-height:60px;flex:1;padding:8px 4px}
+#studio #options .choices:not([hidden]){display:flex;gap:5px;flex-wrap:wrap}
+#studio #styler .pair{border-color:#14273520;padding:0}
+header .here #where,header .here #place{color:var(--deep)}
+header .here #place{display:block}
+@media(max-height:724px){
+ .homeScreen .phoneInfo{display:none}
+ .homeScreen .clockWidget{margin:0;padding:0 5px}
+ .homeScreen .clockWidget time{font-size:36px}
+ .homeScreen .appSearch{margin:7px 0 0;padding:5px 12px}
+}
+@media(max-height:610px){
+ .homeScreen .jobWidget{display:none}
+}
+@media(max-height:535px){
+ .homeScreen .appSearch{margin:0;align-self:center}
+ .homeScreen .clockWidget time{font-size:24px}
+}
+@media(max-height:359px){
+ .homeScreen .clockWidget{display:none}
+ .homeScreen .deviceContent{padding:0 9px;grid-template-columns:1fr;gap:3px}
+ .homeScreen .appSearch{min-height:0;height:29px;margin:0;padding:2px 10px}
+ .homeScreen .apps button svg{width:31px;padding:6px}
+ .homeScreen .apps{margin:0;row-gap:4px}
+ .homeScreen .appDock{padding:3px 0}
+}
+/* Standalone chat and place sheets share the map palette. Apps opened
+   from the phone retain the dark handset theme. */
+dialog:has(>.social,>.campusMenu){color:var(--deep);background:#fcfdfd;--accent:#167b65;--muted:#527071}
+dialog:has(>.social,>.campusMenu) :is(#close,h2){color:var(--deep)}
+dialog:has(>.social,>.campusMenu) #close{background:#edf1f2}
+dialog>.campusMenu button,dialog>.social :is(input,.channels,.bubble,button){color:var(--deep);background:#eef3f4}
+dialog>.campusMenu button:hover,dialog>.social button:hover,dialog>.social .mine .bubble{background:var(--tint)}
+dialog>.social :is(.signal,.stamp,.sub,#feedback){color:#416165}
+dialog>.social #notice{color:#944122}
+dialog>.social .person{border-color:#dbe2e5}
+dialog>.social .channels button{background:transparent}
+dialog>.social #chips button{background:white;color:var(--lake);border:1px solid #bdd5cc}
+dialog>.social #compose button,dialog>.social .channels button[aria-pressed=true],dialog>.social .contactActions button:first-child:not(:last-child){background:var(--lake);color:white}
+dialog>.campusMenu button[data-number]:before{border-color:#1b5b562b}
+dialog>.campusMenu button[data-number]:after{color:var(--lake)}

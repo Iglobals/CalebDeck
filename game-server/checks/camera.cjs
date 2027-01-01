@@ -81,7 +81,7 @@ async function play(){
    await tap('Close')
    await tap('Campus')
    await page.locator('[data-number="02"]').tap()
-   await page.locator('#interact').filter({hasText:'My room'}).tap()
+   await page.locator('#interact').filter({hasText:'My room'}).tap({timeout:80000})
    await tap('Decorate my bunk')
    await tap('Plum')
    await tap('Lamp')

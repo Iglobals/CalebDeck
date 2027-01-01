@@ -66,7 +66,7 @@ const sites=[
  [18,'COPAS Building',study,'copas','On the right immediately after the field.',[32,-68,-1]],
  [19,'Esme Hall',residence,'esme','Separate turn behind the library. Name and position unconfirmed.',[7,-85,0]],
  [20,'Hostel B',residence,'other','Library hostel group. Name and final building count pending.',[-9,-85,0]],
- [22,'JUPEB Building',study,'jupeb','School of Foundation Studies, at the end of the right branch.',[36,43,2]],
+ [22,'JUPEB Building',study,'jupeb','School of Foundation Studies, at the end of the right branch.',[36,38,2]],
  [21,'Multipurpose Hall','Events','hall','On the left beyond Administration. Former chapel venue.',[46,-11,0],'hall'],
  [23,'University Cafeteria','Dining','cafe','Old and New Cafeterias are on the right before the male hostels.',[64,10,2],'food'],
  [24,'Joshua Hall',residence,'joshua','First male hostel after the cafeterias.',[79,11,2]],
@@ -81,3 +81,26 @@ const sites=[
 export const locations=sites.map(([number,name,category,stop,note,front,asset='block'])=>({
  id:'CL'+String(number).padStart(3,'0'),name,category,stop,note,front,asset
 }))
+
+// Stable gameplay slots for the five furnished rooms. The other POIs
+// have exterior approaches. Never infer an interior from a directory index.
+export const roomIDs=['CL001','CL012','CL029','CL023','CL021','CL022']
+export const sitesBySlot=[...roomIDs.map(id=>locations.find(p=>p.id===id)),
+ ...locations.filter(p=>p.stop&&!roomIDs.includes(p.id))]
+export const blocks=[]
+for(const [i,p] of sitesBySlot.entries()){
+ if(['field','sport','gate','circle','atm','site'].includes(p.asset))continue
+ const [x,z,q]=p.front
+ if(i===3)blocks.push({site:p,front:[x-11,z,q],name:'Old Cafeteria',width:9})
+ blocks.push({site:p,front:i===3?[x+2,z,q]:p.front,name:i===3?'New Cafeteria':p.name,
+  width:i<=5?14:({admin:15,hall:15})[p.asset]||9,room:i<=5?i:0})
+}
+export const trees=[]
+for(const side of [-1,1]){
+ for(const z of [33,20,10])trees.push([side*6,z])
+ for(let x=8;x<151;x+=6){
+  if([21,36,64].every(v=>Math.abs(x-v)>4)&&!blocks.some(p=>Math.abs(x-p.front[0])<3&&p.front[1]*side>0))
+   trees.push([x,side*6])
+ }
+ for(let z=-9;z>-76;z-=8)if([30,46,55,68,76].every(v=>Math.abs(z+v)>4))trees.push([21+side*5,z])
+}

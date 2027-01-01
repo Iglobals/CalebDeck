@@ -1,29 +1,48 @@
-export const places=[['Main Gate',0,16],['Library',-12,-11],['David Hall',12,-11],['New Cafeteria',-12,5],['Multipurpose Hall',12,5],['School Building',0,-23]]
-// Room coordinates: u points right when entering, v points into the building.
-export const facing=i=>i===5?0:i%2?Math.PI/2:-Math.PI/2
+import {blocks,sitesBySlot,junctions,trees} from './tour-map.js'
+
+const doors=sitesBySlot.slice(0,6).map((site,i)=>{
+ const [x,z,q]=(i&&blocks.find(b=>b.room===i)?.front)||site.front
+ return {x,z,c:Math.round(Math.cos(q*Math.PI/2)),s:Math.round(Math.sin(q*Math.PI/2)),a:q*Math.PI/2}
+})
+export const facing=i=>doors[i].a
 export function point(i,u,v){
- if(i===5)return {x:u,z:-26-v}
- const side=i%2?-1:1
- return {x:side*(15+v),z:places[i][2]+side*u}
+ const {x,z,c,s}=doors[i]
+ return {x:x+c*u-s*v,z:z-s*u-c*v}
 }
+export function local(i,x,z){
+ const d=doors[i]
+ x-=d.x;z-=d.z
+ return {u:x*d.c-z*d.s,v:-x*d.s-z*d.c}
+}
+export const furnished=i=>i>=1&&i<=5
+export const places=sitesBySlot.map((p,i)=>{
+ const [x,z]=junctions[p.stop]
+ const [a,b,q]=p.front
+ const approach=furnished(i)?point(i,0,-3):p.asset==='sport'?{x:a,z:b}:
+  ['block','bank','atm','admin','hall','site'].includes(p.asset)?
+   {x:Math.round(a+3*Math.sin(q*Math.PI/2)),z:Math.round(b+3*Math.cos(q*Math.PI/2))}:{x,z}
+ return [i===3?'New Cafeteria':p.name,approach.x,approach.z]
+})
 export function inside(x,z){
- if(z < -26 && Math.abs(x)<7)return 5
- if(Math.abs(x)<=15)return 0
- if(Math.abs(z+11)<7)return x<0?1:2
- if(Math.abs(z-5)<7)return x<0?3:4
+ for(let i=1;i<=5;i++){
+  const {u,v}=local(i,x,z)
+  if(v>0&&v<11.5&&Math.abs(u)<7)return i
+ }
  return 0
 }
-export const obstacles=[]
-for(const s of [-1,1]){
- obstacles.push([s*6,13,1.7,1.7],[s*18,13,21,1])
-
- for(const z of [-20,-14,-7,0,7,19])obstacles.push([s*7,z,1,1])
+export const obstacles=[[0,0,4.6,4.6],[105,18,11,.7]]
+for(const side of [-1,1])obstacles.push([side*5,38,1.42,1.6],[side*16,38,21,.6])
+for(const [x,z] of trees)obstacles.push([x,z,.48,.48])
+for(const {room,front:[x,z,q],width} of blocks){
+ if(room)continue
+ const s=Math.round(Math.sin(q*Math.PI/2)),c=Math.round(Math.cos(q*Math.PI/2))
+ obstacles.push([x-2*s,z-2*c,s?8:width,s?width:8])
 }
 // Solid walls with a central doorway. Furniture uses the same coordinates as the 3D meshes.
 for(let i=1;i<=5;i++){
  const solid=(u,v,w,d)=>{
   const {x,z}=point(i,u,v)
-  obstacles.push([x,z,i===5?w:d,i===5?d:w])
+  obstacles.push([x,z,doors[i].c?w:d,doors[i].c?d:w])
  }
  solid(0,11.5,14,1.3)
  for(const side of [-1,1]){
@@ -37,9 +56,19 @@ for(let i=1;i<=5;i++){
  if(i===3){solid(0,6,2.2,1.6);solid(0,9.4,11,1.3)}
  if(i===2||i===1||i===4||i===5)solid(0,10,12,1.6)
 }
-obstacles.push([17,-31,20,12],[-17,-31,20,12])
+// Bounded broad phase shared by prediction, the server and routing.
+const cells=new Map(),cell=n=>Math.floor(n/8)
+for(const rect of obstacles){
+ const [x,z,w,d]=rect
+ for(let i=cell(x-w/2-.37);i<=cell(x+w/2+.37);i++)
+  for(let j=cell(z-d/2-.37);j<=cell(z+d/2+.37);j++){
+   const key=i+j*64
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(rect)
+  }
+}
 export function free(x,z){
- return Math.abs(x)<27 && z<22 && z> -37 && !obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.37&&Math.abs(z-b)<d/2+.37)
+ return x> -49 && x<156 && z<51 && z> -97 && !cells.get(cell(x)+64*cell(z))?.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.37&&Math.abs(z-b)<d/2+.37)
 }
 export function zone(x,z){
  const room=inside(x,z)

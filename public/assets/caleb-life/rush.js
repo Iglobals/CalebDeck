@@ -76,7 +76,7 @@ export function challenge({scene,menu,button,dialog,look,players,send,hideExtras
   try{sound??=new AudioContext();sound.resume()}catch{}
   note(440)
   send({x:0,z:0});state=rushState()
-  track=objects();scene.add(track.group);track.lap(1)
+  track=objects();scene.add(track.group);track.group.position.set(89,.06,0);track.group.rotation.y=-Math.PI/2;track.lap(1)
   hideExtras(true);runner=model(scene,look(),true)
   document.body.classList.add('racing')
   previous=0;update()
@@ -127,7 +127,8 @@ export function challenge({scene,menu,button,dialog,look,players,send,hideExtras
   s.jump=Math.max(0,s.jump-dt)
   const height=13*s.jump*(.66-s.jump)
   const z=20-s.distance
-  runner.body.position.set(s.x,height,z)
+  runner.body.position.set(89-z,height+.06,s.x)
+  runner.body.rotation.y=-Math.PI/2
   runner.body.rotation.z=(s.x-s.lane*laneX)*.085
   runner.body.visible=s.hit<0||Math.sin(s.time*39)>0
   runner.phase=s.time*14
@@ -163,8 +164,8 @@ export function challenge({scene,menu,button,dialog,look,players,send,hideExtras
   camera.aspect=innerWidth/innerHeight
   camera.fov=camera.aspect<.8?81:60
   camera.updateProjectionMatrix()
-  camera.position.set(s.x*.35,3.55,z+6.1)
-  camera.lookAt(s.x*.35,.68,z-3)
+  camera.position.set(89-z-6.1,3.55,s.x*.35)
+  camera.lookAt(89-z+3,.68,s.x*.35)
   renderer.render(scene,camera)
   return true
  }
