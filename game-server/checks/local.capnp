@@ -8,6 +8,7 @@ const config :Workerd.Config = (
     (name="ROOMS",durableObjectNamespace=(className="Campus")),
     (name="ENABLED",text="true"),
     (name="DECK_ORIGIN",text="https://campus.example"),
+    (name="ADMIN_ORIGIN",text="https://admin.example"),
     (name="LOCAL_BRIDGE",service="bridge")
    ],
    durableObjectNamespaces=[(className="Campus",uniqueKey="caleb-life-local")],

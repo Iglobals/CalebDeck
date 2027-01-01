@@ -33,8 +33,8 @@ try {
   });
   const { idToken } = await response.json();
   assert.ok(idToken);
-  async function call(body, status, method = 'POST', signedIn = true) {
-    const req = { method, body, query: { action: 'admin-life-tester' },
+  async function call(body, status, method = 'POST', signedIn = true, action = 'admin-life-tester') {
+    const req = { method, body, query: { action },
       headers: signedIn ? { authorization: 'Bearer ' + idToken } : {} };
     const res = {
       setHeader(key, value) { if (key === 'Cache-Control') this.cache = value; },
@@ -46,6 +46,13 @@ try {
     assert.equal(res.code, status);
     return res.data;
   }
+  process.env.CALEB_LIFE_EDGE_PILOT = 'false';
+  await call({}, 404, 'GET', false, 'life-pilot');
+  process.env.CALEB_LIFE_EDGE_PILOT = 'true';
+  assert.deepEqual(await call({}, 200, 'GET', false, 'life-pilot'), { project: projectId });
+  await call({}, 403, 'POST', false, 'life-pilot');
+  await call({}, 403, 'POST', true, 'life-pilot');
+  console.log('PASS: the enabled room check only exposes the public project ID and grants no access');
   const grant = { email, uid, operation: 'grant', role: 'ADMIN' };
   await call(grant, 405, 'GET');
   await call(grant, 403, 'POST', false);

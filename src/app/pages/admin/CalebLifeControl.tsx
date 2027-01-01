@@ -1,6 +1,6 @@
 import { LifeTesters } from './LifeTesters';
 import React, { useState } from 'react';
-import { Link } from 'react-router';
+import { isAdminHost } from '../../../config/adminHost';
 import { Gamepad2 } from 'lucide-react';
 import { changeLaunch, checkCampus, configured, useCalebLife } from '../../../hooks/useCalebLife';
 
@@ -10,6 +10,19 @@ export function CalebLifeControl() {
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState('');
+  const [restricted, setRestricted] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const studentPage = (isAdminHost() ? 'https://calebdeck.com' : window.location.origin) + '/caleb-life';
+  const testLink = studentPage + '?pilot=1';
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(testLink);
+      setCopyStatus('Link copied. Only approved accounts can enter the private campus.');
+    } catch {
+      setCopyStatus('Copy this link manually — ' + testLink);
+    }
+  }
 
   async function check() {
     setChecking(true);
@@ -17,7 +30,8 @@ export function CalebLifeControl() {
     setError('');
     try {
       const pilot = await checkCampus();
-      setChecked(new Date().toLocaleTimeString() + (pilot ? ' · Tester-only server' : ''));
+      setRestricted(pilot);
+      setChecked(new Date().toLocaleTimeString());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Game server check failed.');
     } finally {
@@ -53,28 +67,37 @@ export function CalebLifeControl() {
       <p className="text-xs leading-relaxed">
         {failed ? 'Could not read launch status. Reload to retry.' : loading ? 'Waiting for the server…' :
           !configured ? 'This site has no usable game connection. Students see the preview.' :
+          enabled && restricted ? 'This room only accepts testers. Pause public access to restore the preview for everyone else.' :
           enabled ? 'Access is enabled for i-CON users. Check the connection if they cannot enter.' :
-          'Everyone sees the preview. Only approved testers can play.'}
+          'Public launch is off. Keep it off for a private demo. Approved testers can still enter campus.'}
       </p>
       {!configured && <p className="text-xs">This build needs a secure VITE_CALEB_LIFE_WS address ending in /room to show Play.</p>}
       {configured && <div className="text-xs space-y-2">
         <button type="button" className="underline disabled:opacity-50" disabled={checking || saving}
           onClick={check}>{checking ? 'Checking room connection…' : 'Check game server'}</button>
-        {checked && <p role="status">Room connection and Firestore check passed at {checked}. Verify student sign-in with a pilot account.</p>}
+        {checked && <p role="status">{restricted ? 'Tester-only room' : 'Room'} connected at {checked}. Campus version and Firebase project match. Verify sign-in on both devices.</p>}
       </div>}
       {error && <p role="alert" className="text-xs">{error}</p>}
       <div className="flex items-center justify-between text-xs font-bold">
-        <Link to="/caleb-life" className="underline">View page</Link>
-        <button type="button" role="switch" aria-checked={enabled} aria-label="Launch Caleb Life"
-          disabled={loading || failed || saving || (!enabled && (checking || !configured))}
+        <a href={studentPage} target="_blank" rel="noopener noreferrer" className="underline">Student page</a>
+        <button type="button" role="switch" aria-checked={enabled} aria-label="Public launch"
+          disabled={loading || failed || saving || (!enabled && (restricted || checking || !configured))}
           onClick={toggle} className="flex items-center gap-2 py-2 disabled:opacity-50">
-          {enabled ? 'Pause game' : 'Launch game'}
+          {enabled ? 'Pause public access' : 'Launch publicly'}
           <span className={'rounded-full w-11 p-1 ' + (enabled ? 'bg-emerald-600' : 'bg-slate-500')}>
             <span className={'block bg-white rounded-full size-4 transition-transform ' + (enabled ? 'translate-x-5' : '')} />
           </span>
         </button>
       </div>
       <LifeTesters />
+      {configured && !enabled && !loading && !failed && (
+        <div className="space-y-2 text-xs leading-relaxed">
+          <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2.5 font-bold text-white" onClick={copyLink}>
+            Copy tester link
+          </button>
+          <p role="status" className="break-words">{copyStatus || 'Send this link after approval. It contains no account details and grants no access.'}</p>
+        </div>
+      )}
     </section>
   );
 }

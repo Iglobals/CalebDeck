@@ -1,6 +1,6 @@
 import { useCalebLife, endpoint, configured } from '../../../hooks/useCalebLife';
 import React, { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,29 @@ import { requestNotificationPermissionAndSaveToken } from '../../../services/mes
 import { BRAND_CONFIG, PRODUCTS_CONFIG } from '../../../config/brand';
 
 import { auth } from '../../../services/firebase';
+
+function PilotEntrance({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="min-h-[100dvh] bg-[#11142b] text-white relative isolate flex flex-col overflow-hidden">
+      <SEO title="Caleb Life | Private playtest" description="Meet on the Caleb University campus." canonical="https://calebdeck.com/caleb-life" />
+      <img alt="" src="/assets/caleb-life/campus-dusk.svg" className="absolute inset-0 -z-20 w-full h-full object-cover object-[center_46%]" />
+      <div className="absolute inset-0 -z-10" style={{background:'linear-gradient(180deg,rgba(7,11,36,.54),transparent 22%,transparent 40%,#101329 73%)'}} />
+      <div className="absolute inset-0 -z-10 hidden landscape:block bg-gradient-to-r from-[#101329] via-[#101329]/60 to-transparent" />
+      <div className="w-full max-w-5xl mx-auto px-6 sm:px-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
+        <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold"><ArrowLeft size={16} /> CalebDeck</Link>
+      </div>
+      <section className="mt-auto w-full max-w-5xl mx-auto px-6 sm:px-12 pb-36 md:pb-20 pt-32 landscape:pt-6 landscape:md:pb-9">
+        <div className="max-w-lg">
+          <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[#11142b]/80 px-3 py-1.5 text-xs font-bold text-amber-200">
+            <Gamepad2 size={16} /> Private playtest
+          </p>
+          <h1 className="mt-4 mb-3 text-5xl sm:text-7xl font-black tracking-tight text-white">Caleb Life</h1>
+          {children}
+        </div>
+      </section>
+    </main>
+  );
+}
 
 function Campus({ live }: { live: boolean }) {
   const { user, logout } = useAuth();
@@ -75,9 +98,18 @@ function Campus({ live }: { live: boolean }) {
       <button className="text-white p-2" onClick={() => setPlaying(false)}>Leave campus</button>
       <iframe ref={frame} title="CalebLife campus" className="w-full flex-1 border-0" src="/assets/caleb-life/index.html?v=2" />
     </div>
+  ) : !live ? (
+    <PilotEntrance>
+      <p className="leading-relaxed text-white/85">Meet at Main Gate. On your first visit, choose a nickname and a bunk in David Hall.</p>
+      <button type="button" className="mt-6 flex items-center justify-center gap-4 w-full sm:w-auto rounded-full bg-amber-300 text-slate-950 font-bold py-4 px-7"
+        onClick={() => { setError(''); setPlaying(true); }}>
+        Enter campus <ArrowRight size={19} />
+      </button>
+      {error && <p className="mt-4 text-sm text-amber-200" role="alert">{error}</p>}
+    </PilotEntrance>
   ) : (
     <div className="mx-auto max-w-3xl p-5">
-      <h2 className="text-xl font-bold">{live ? 'Caleb Life' : 'Caleb Life · Student pilot'}</h2>
+      <h2 className="text-xl font-bold">Caleb Life</h2>
       <p className="my-3">Your CalebDeck account is connected. Pick a campus nickname and a virtual bunk on your first visit. Change them under Phone → Settings. Leaving campus keeps you signed in.</p>
       <button className="rounded-xl bg-violet-700 p-3 text-white" onClick={() => { setError(''); setPlaying(true); }}>Enter campus</button>
       <p role="status">{error}</p>
@@ -98,18 +130,31 @@ export default function CalebLifePage() {
     return localStorage.getItem('calebdeck_caleb_life_alert') === 'true';
   });
 
-  const [pilotUid, setPilotUid] = useState('');
+  const [params] = useSearchParams();
+  const testerLink = params.get('pilot') === '1';
+  const [access, setAccess] = useState<{ uid: string; approved: boolean; failed?: boolean }>();
   React.useEffect(() => {
     let active = true;
-    setPilotUid('');
     const current = auth.currentUser;
-    if (current && current.uid === user?.uid && configured) {
-      current.getIdTokenResult().then(({ claims }) => {
-        if (active && claims.calebLifePilot === true) setPilotUid(current.uid);
-      }).catch(() => { /* Keep the public preview if verification fails. */ });
+    setAccess(undefined);
+    if (configured && user && (!current || current.uid !== user.uid)) {
+      setAccess({ uid: user.uid, approved: false, failed: true });
+    } else if (current && current.uid === user?.uid && configured) {
+      // The link refreshes a recently changed claim. It never grants access.
+      current.getIdTokenResult(testerLink).then(({ claims }) => {
+        if (active) setAccess({
+          uid: current.uid,
+          approved: auth.currentUser === current && claims.calebLifePilot === true,
+          failed: auth.currentUser !== current,
+        });
+      }).catch(() => {
+        if (active) setAccess({ uid: current.uid, approved: false, failed: true });
+      });
     }
     return () => { active = false; };
-  }, [user?.uid]);
+  }, [user?.uid, testerLink]);
+  const approved = user && access?.uid === user.uid && access.approved;
+  const login = '/api/auth/login?return_to=' + encodeURIComponent(window.location.origin + '/caleb-life');
 
   const totalBagItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -162,15 +207,32 @@ export default function CalebLifePage() {
         <p className="pt-20 text-emerald-300 uppercase tracking-widest font-bold">Campus is live</p>
         <h1 className="mt-4 mb-8 text-5xl sm:text-7xl font-black">Caleb Life</h1>
         <div className="rounded-3xl bg-white/10 border border-white/15 p-4">
-          {user && (user.icaSub || pilotUid === user.uid)
+          {user && (user.icaSub || approved)
             ? <Campus key={user.uid} live />
             : <a className="inline-block bg-amber-300 text-slate-950 rounded-xl p-4 font-bold"
-                href={'/api/auth/login?return_to=' + encodeURIComponent(window.location.origin + '/caleb-life')}>
+                href={login}>
                 Sign in or create your account with i-CON
               </a>}
         </div>
       </div>
     </main>
+  );
+
+  if (user && approved) return <Campus key={user.uid} live={false} />;
+  if (configured && testerLink && !user) return (
+    <PilotEntrance>
+      <p className="leading-relaxed text-white/85">Sign in with your approved CalebDeck account to meet at Main Gate.</p>
+      <a href={login} className="mt-6 inline-flex gap-3 items-center rounded-full bg-amber-300 px-6 py-4 font-bold text-slate-950">
+        Sign in with i-CON <ArrowRight size={18} />
+      </a>
+    </PilotEntrance>
+  );
+  if (configured && testerLink && user && (access?.uid !== user.uid || access.failed)) return (
+    <PilotEntrance>
+      {access?.failed
+        ? <p role="alert">Couldn’t verify your account. <button className="underline" onClick={() => window.location.reload()}>Retry</button></p>
+        : <p role="status">Checking your account…</p>}
+    </PilotEntrance>
   );
 
   return (
@@ -182,7 +244,6 @@ export default function CalebLifePage() {
         keywords="Caleb Life, CalebDeck game, Nigerian social gaming, Lagos Life inspired game, CalebDeck"
       />
 
-      {user && pilotUid === user.uid && <Campus key={user.uid} live={false} />}
       {/* Native App Top Header */}
       <header className="sticky top-0 z-40 bg-background/85 backdrop-blur-xl border-b border-border/50 px-5 sm:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] pb-3.5">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">

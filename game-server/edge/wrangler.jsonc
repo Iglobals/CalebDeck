@@ -4,7 +4,7 @@
   "compatibility_date": "2025-09-06",
   "workers_dev": false,
   "preview_urls": false,
-  "vars": {"ENABLED":"false","DECK_ORIGIN":"https://calebdeck.com"},
+  "vars": {"ENABLED":"false","DECK_ORIGIN":"https://calebdeck.com","ADMIN_ORIGIN":"https://admin.calebdeck.com"},
   "durable_objects": {"bindings":[{"name":"ROOMS","class_name":"Campus"}]},
   "migrations": [{"tag":"v1","new_sqlite_classes":["Campus"]}]
 }

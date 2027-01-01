@@ -8,6 +8,8 @@ import {relay} from './chat.js'
 import {broadcast} from './snapshots.js'
 import {advance} from '../public/assets/caleb-life/world.js'
 
+export const campusVersion=2
+
 export function enter(instance,c,ref,id,send){
  instance.clients.add(c)
  c.once('close',()=>{instance.clients.delete(c);if(!instance.clients.size)instance.empty()})
@@ -21,7 +23,7 @@ export function enter(instance,c,ref,id,send){
  c.arrive=index=>send(c,{arrived:index})
  const contact=attachFriends(c,instance,send)
  const ayo=attachAyo(c,instance,send)
- send(c,{id,campus:2,profile:c.profile,appearanceSync:true,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
+ send(c,{id,campus:campusVersion,profile:c.profile,appearanceSync:true,nearbyChat:true,roomFriends:true,ayoReady:true,interiors:true})
  send(c,{features:Object.fromEntries([...instance.clients].map(peer=>[peer.p.id,features(peer)]))})
  if(features(c).length)announce()
  const editProfile=attachProfile(c,instance,ref,send)

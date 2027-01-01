@@ -1,5 +1,16 @@
 # CalebLife staging and release plan
 
+## Two-person presentation
+
+1. Both participants sign in to CalebDeck once with their own i-CON accounts. Use separate devices and avoid duplicate tabs.
+2. In [Admin → Caleb Life](https://admin.calebdeck.com/admin), leave **Public launch** off. In **Private testers**, enter one verified email at a time, choose **Check account** and **Approve tester**. These approvals are additive. Remove any previous approvals you no longer want. Existing sessions can remain for up to an hour.
+3. Choose **Check game server**. Look for a tester-only room with the matching campus version and Firebase project. This checks connectivity and configuration. It does not test either account. If it fails, keep public launch off and check the deployment instructions below.
+4. Use **Copy tester link**. Opening the link refreshes access for a signed-in student. A guest can sign in through i-CON. Anyone without approval still gets the public teaser after sign-in. The ordinary [student page](https://calebdeck.com/caleb-life) also works after signing out and back in.
+5. Rehearse first in Safari on the presentation phone with Balanced graphics. Enter on both devices, finish onboarding, confirm **2 online** at Main Gate, move, exchange area chat and accept a friend request. Try Ayo together at New Cafeteria. Allow about 35 seconds for the guided walk from Main Gate. Reload one client and verify its profile returns. Re-establish friendship after leaving.
+6. Use a separate signed-in non-tester to verify the teaser. Only proceed with the presentation if both test accounts can enter and see each other, controls feel responsive and other students remain excluded. Have a short recording of a successful rehearsal ready in case of venue connectivity problems.
+
+Run `node game-server/checks/private-entry.cjs` from the repository root with Playwright installed. Set `CHROMIUM_PATH` to use a system browser. After a site build, set `SHOT_DIR` to an existing directory to verify the compiled mobile styles and capture the entry page.
+
 ## What counts as a playable campus
 
 PRD §21.1, GDD Phases 0–1 and Technical Build Blueprint Gate 2 put the two-student meeting first. The current version uses a 3D campus and the existing CalebDeck i-CON and Firebase account flow. A successful local test is only part of the evidence.
@@ -18,9 +29,9 @@ Phase Two is incomplete. Friends and messages are session-only. CourseRooms, voi
 
 Use the Caleb Life card at /admin. The switch writes a single public boolean called live to settings/calebLife. Missing or invalid values mean development. Only admins can write settings. Deploy the Firestore rules with this change and provision privileged roles through trusted administration. Check existing admin memberships before launch.
 
-With the switch off, students see the teaser at /caleb-life. Approved testers can still play with a configured server. Launch game opens access to i-CON users (the Firebase custom token sign-in flow in this project). The room service must have permission to listen to this Firestore document in the same project as the site. A configured URL does not prove server health. Verify a tester can join before launching. If the listener reports a terminal error, restore Firestore access and restart the room process.
+With the switch off, students see the teaser at /caleb-life. Approved testers can still play with a configured server. On a public-capable service, Launch publicly opens access to i-CON users (the Firebase custom token sign-in flow in this project). The Node room service must have permission to listen to this Firestore document in the same project as the site. A configured URL does not prove server health. Verify a tester can join before launching. If the listener reports a terminal error, restore Firestore access and restart the room process.
 
-To roll back, confirm Pause game. Verify that existing regular sessions disconnect, testers retain access, and the landing page, menus and student home show the preview again. If Firestore is unavailable, stop the room service at the host. Use separate projects for staging and production so their switches are independent.
+To roll back, confirm Pause public access. Verify that existing regular sessions disconnect, testers retain access, and the landing page, menus and student home show the preview again. If Firestore is unavailable, stop the room service at the host. Use separate projects for staging and production so their switches are independent.
 
 ## Staging setup
 
@@ -176,6 +187,14 @@ For Cloud Run, review the merged commit in a clean checkout. Confirm Cloud Run, 
 
 Set PROJECT_ID, REGION, REGISTRY, ROOM_IDENTITY, DECK_ORIGIN and ADMIN_ORIGIN in an authorized Cloud Shell. Run game-server/ship-pilot.sh to review the plan, then game-server/ship-pilot.sh --deploy only with deployment approval. The script uses the committed files at HEAD, builds a container and deploys only caleb-life-pilot. It does not create IAM roles, enable billing, change login providers, grant tester claims or modify Vercel. Apply the printed VITE_CALEB_LIFE_WS to the intended site and admin build environments and redeploy. Verify the admin check, two separate approved testers, a rejected non-tester and logout. To stop this pilot, remove its frontend endpoint and stop the dedicated service. The public pause switch alone does not disconnect approved testers.
 
+## Voice notes after the multiplayer rehearsal
+
+PRD §§7.4–7.5 and 21.2, GDD §9.5 and the technical storage plan put voice notes in Phase Two. They are not enabled. Establish persistent conversation membership, blocking and reporting before storing private audio.
+
+* Start in one-to-one messages. Request microphone access only when recording. Cap recordings at 90 seconds. Support cancel, preview and explicit send. Show the sender, timestamp and duration with play, pause and replay. Plan for the same conversation outside the game.
+* Use private Firebase Storage objects with server-validated file type, actual duration, size limits and per-account quotas. Store only message metadata and protected object references in the database. Check membership and blocks on upload and playback. Keep audio off the room WebSocket and avoid permanent public links.
+* Confirm retention, deletion, moderation and cost limits before enabling uploads. Test iPhone Safari and Android playback, denied microphone permission, interrupted uploads, retries, oversize files and unrelated account rejection.
+
 ## Movement traffic and full-room checks
 
 Run `node game-server/checks/traffic.mjs` from the repository root. It compares 60 seconds of simulated movement at 20 ticks per second with the previous full-room broadcast. Each of the 25 clients opts in to patches. The check reconstructs the roster and compares it to a full snapshot every tick. With 1, 5, 15 and 25 movers, the measured reductions in movement payload are 93.3%, 77.7%, 38.7% and 0% respectively. One minute of straight movement at 60 fps sends 300 input commands instead of 900. This excludes transport overhead, chat, sign-in and rendering. It does not measure phone frame rate, hosted capacity or billing.
@@ -184,7 +203,7 @@ Run the emulator command above with `node checks/pilot.mjs --full-room` inside t
 
 Deploy the server and static game assets together when possible. Older clients never request patches. Updated clients send deltas=1 with their appearance and accept legacy frames. New connections start with a full snapshot. Membership changes and periodic refreshes replace the roster, and a skipped update forces a full snapshot on the next send to that socket.
 
-## Cloudflare comparison (disabled prototype)
+## Cloudflare tester-only room
 
 One Durable Object runs the same room.js simulation as Node. There is a single 25-connection pilot room including pending handshakes. Additional connections get HTTP 429. This is unsuitable for a public launch. The room runs 50 ms ticks while occupied and stops ticking when empty. Active sockets prevent hibernation. A restart loses the room and players must reconnect.
 
@@ -196,11 +215,11 @@ firebase emulators:exec --project demo-caleb-life --config firebase.test.json --
 
 The script uses loopback ports 8791–8793 and the existing demo emulator ports. LOCAL_BRIDGE only exists in the local Cap'n Proto test configuration. It runs the same pilotProfile verifier against emulators without contacting Vercel. The test times 20 direction changes up to the final receiver on 25 local sockets. This measures tick scheduling and transport on one machine, excluding browser rendering, Internet latency and hosted limits.
 
-Hosted wiring for a later approved test:
+Hosted wiring for an approved test
 
-* Keep the public launch flag off. The Worker has no public routes, preview URLs or workers.dev endpoint enabled. It accepts only DECK_ORIGIN and only when ENABLED is exactly true. Never set LOCAL_BRIDGE in a deployment.
+* Keep the public launch flag off. The checked-in Wrangler defaults disable routing. Preserve the approved pilot endpoint, ENABLED=true, the existing ROOMS binding and the v1 Durable Object migration when updating the hosted Worker. Set DECK_ORIGIN=https://calebdeck.com for players and ADMIN_ORIGIN=https://admin.calebdeck.com for checks only. Never set LOCAL_BRIDGE in a deployment.
 * The existing Vercel auth handler requires CALEB_LIFE_EDGE_PILOT=true for POST /api/auth/life-pilot on https://calebdeck.com. This route is disabled by default. It verifies the existing ID token with revocation checking and the calebLifePilot claim on entry and profile saves. It only reads or saves the caller's game preferences. No Firebase service account key belongs on Cloudflare. Do not log tokens. Limit handshake traffic before exposing the Worker.
-* A hosted test needs an approved HTTPS route and a trusted wss:// endpoint ending in /room on the tester build. There is no admin readiness handshake on this prototype. Do not use it for public activation. Disabling the bridge blocks new admissions, while existing connections last until token expiry (at most an hour). End active pilot sessions separately if immediate shutdown is needed.
+* A hosted test needs an approved HTTPS route and a trusted wss:// endpoint ending in /room on the tester build. Deploy the matching site and Worker. The dashboard sends a credential-free check. The Worker asks GET /api/auth/life-pilot for the public Firebase project ID and reports its campus version and tester-only policy. No student profile is read. Older Workers reject the check, even if approved players can join. A site merge alone does not update Cloudflare. Do not use this room for public activation. Disabling the bridge blocks new admissions, while existing connections last until token expiry (at most an hour). End active pilot sessions separately if immediate shutdown is needed.
 
 ### Cafeteria Cup playtest
 

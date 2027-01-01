@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers'
-import {enter,tick} from '../room.js'
+import {campusVersion,enter,tick} from '../room.js'
 import {loadProfile} from '../profile.js'
 
 export default {
@@ -7,7 +7,8 @@ export default {
    const url=new URL(request.url)
    if(env.ENABLED!=='true'||url.pathname!=='/room'||url.search)return new Response(null,{status:404})
    if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:426})
-   if(!env.DECK_ORIGIN||request.headers.get('Origin')!==env.DECK_ORIGIN)return new Response(null,{status:403})
+   const origin=request.headers.get('Origin')
+   if(!env.DECK_ORIGIN||!origin||(origin!==env.DECK_ORIGIN&&origin!==env.ADMIN_ORIGIN))return new Response(null,{status:403})
    return env.ROOMS.get(env.ROOMS.idFromName('pilot-v1')).fetch(request)
  }
 }
@@ -49,7 +50,8 @@ export class Campus extends DurableObject {
  counter=0
  empty(){clearInterval(this.timer);this.timer=null;this.previous=null}
 
- async fetch(){
+ async fetch(request){
+   const checkOnly=request.headers.get('Origin')!==this.env.DECK_ORIGIN
    if(this.connections>=25)return new Response(null,{status:429})
    const [browser,socket]=Object.values(new WebSocketPair())
    socket.accept()
@@ -65,19 +67,39 @@ export class Campus extends DurableObject {
      if(typeof data!=='string'||data.length>(started?512:8192))return c.close(4003)
      if(started)return c.receive(data)
      started=true
+     if(data==='caleb-life:check:v1')return void this.check(c)
+     if(checkOnly)return c.close(4003)
      this.authenticate(c,data,deadline).catch(()=>c.close(4010))
    })
    return new Response(null,{status:101,webSocket:browser})
  }
 
+ // Never forward player credentials during a dashboard check. The bridge
+ // reports its own project, independently of the browser's configuration.
+ async check(c){
+   try{
+     const r=await this.bridge({method:'GET'})
+     const project=r.ok?(await r.json()).project:null
+     send(c,{service:'caleb-life:v1',campus:campusVersion,pilotOnly:true,
+       ready:typeof project==='string'&&!!project,project})
+     c.close(1000)
+   }catch{c.close(4010)}
+ }
+
+ bridge(options){
+   const req=new Request('https://calebdeck.com/api/auth/life-pilot',{
+     ...options,redirect:'manual',signal:AbortSignal.timeout(options.method==='GET'?6500:8000)
+   })
+   return this.env.LOCAL_BRIDGE?this.env.LOCAL_BRIDGE.fetch(req):fetch(req)
+ }
+
  async authenticate(c,token,deadline){
    if(!/^[A-Za-z0-9._-]+$/.test(token))return c.close(4003)
    const request=async profile=>{
-     const req=new Request('https://calebdeck.com/api/auth/life-pilot',{
-       method:'POST',redirect:'manual',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-       body:JSON.stringify({profile}),signal:AbortSignal.timeout(8000)
+     const r=await this.bridge({
+       method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+       body:JSON.stringify({profile})
      })
-     const r=await (this.env.LOCAL_BRIDGE?this.env.LOCAL_BRIDGE.fetch(req):fetch(req))
      if(r.status===403)c.close(4003)
      if(!r.ok)throw Error('Pilot unavailable')
      return r.json()

@@ -29,7 +29,7 @@ export function LifeTesters() {
   return (
     <details className="border-t border-gray-200 dark:border-white/10 pt-3 text-xs">
       <summary className="cursor-pointer font-bold">Private testers</summary>
-      <p className="mt-3">Check an existing CalebDeck account. Approval leaves the public launch switch unchanged.</p>
+      <p className="mt-3">Each tester must sign in to CalebDeck once. Check and approve each verified account separately. All previously approved testers keep access until removed.</p>
       <form className="flex gap-2 flex-wrap mt-3" onSubmit={e => { e.preventDefault(); run('lookup'); }}>
         <input aria-label="Tester email" type="email" required maxLength={254} value={email} disabled={busy}
           className="min-w-0 grow rounded-lg border bg-transparent p-2" placeholder="CalebDeck email"
@@ -39,7 +39,7 @@ export function LifeTesters() {
       {error && <p role="alert" className="mt-2">{error}</p>}
       {account && <div className="mt-3 space-y-2">
         <p role="status">{account.approved
-          ? 'Approved. Ask the tester to sign back in to refresh access.'
+          ? 'Approved. Open the tester link or sign back in to refresh access.'
           : 'No private access. An existing session can last up to an hour.'}</p>
         {!account.eligible && <p>Account disabled or email unverified. Approval is unavailable.</p>}
         {(account.approved || account.eligible) && <button type="button" disabled={busy}
