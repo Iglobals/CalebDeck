@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {places,free,zone} from '../public/assets/caleb-life/world.js'
 test('tour stops accessible from spawn without fast travel',()=>{
- const todo=[[0,20]],seen=new Set()
+ const todo=[[0,46]],seen=new Set()
  for(const [x,z] of todo){
  const k=x+','+z
  if(seen.has(k)||!free(x,z))continue
@@ -12,8 +12,8 @@ test('tour stops accessible from spawn without fast travel',()=>{
  places.forEach(([,x,z],i)=>{assert(seen.has(x+','+z));assert.equal(zone(x,z),i)})
 })
 test('walls, gate piers, tree trunks and buildings block movement',()=>{
- for(const p of [[6,13],[15,13],[7,7],[19,-16],[-21,5],[3,-26]])assert.equal(free(...p),false)
- assert(free(0,13))
+ for(const p of [[5,38],[15,38],[6,20],[110,-21],[66,16],[0,0]])assert.equal(free(...p),false)
+ assert(free(0,38))
 })
 import {encode,decode,advance} from '../public/assets/caleb-life/world.js'
 test('multiplayer frame preserves identity, clothes and gestures',()=>{
@@ -21,7 +21,7 @@ test('multiplayer frame preserves identity, clothes and gestures',()=>{
  assert.deepEqual(decode(encode([p,p])),[p,p])
 })
 test('walking stops at gate pillars',()=>{
- const p={x:4.7,z:13}
+ const p={x:3.8,z:38}
  advance(p,1,0,.32)
- assert.equal(p.x,4.7)
+ assert.equal(p.x,3.8)
 })

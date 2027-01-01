@@ -3,7 +3,9 @@ import {daylight,timeOfDay} from './daylight.js'
 import {accountUI,playerName} from './account.js'
 import {makePhone} from './phone.js'
 import {interior,fabrics} from './rooms.js'
-import {inside,point,facing} from './world.js'
+import {buildCampus} from './tour-scene.js'
+import {atmosphere} from './atmosphere.js'
+import {inside,point,facing,local,furnished,obstacles} from './world.js'
 import {ayoTable} from './ayo-ui.js'
 import {social} from './social.js'
 import {campus} from './campus.js'
@@ -13,7 +15,7 @@ import {fitting,closeStudio,renderStudio} from './fitting.js'
 import {roster,movementSender} from './network.js'
 import {places,zone,free,advance} from './world.js'
 const mobile=matchMedia("(pointer:coarse)").matches
-const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.05,180),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
+const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.08,310),r=new T.WebGLRenderer({antialias:!mobile,canvas:$('game')})
 r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;r.shadowMap.enabled=!mobile;r.shadowMap.type=T.PCFSoftShadowMap
 // Sky and static ground shading work without a mobile shadow-map pass.
 scene.fog=new T.FogExp2(0xf5eedf,.014)
@@ -24,199 +26,11 @@ sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.024
 const fill=new T.HemisphereLight(0xeef7ff,0xffdfd1,1.86)
 scene.add(sun,fill)
 const panes=[]
-const cube=new T.BoxGeometry(),orb=new T.DodecahedronGeometry(.5,0),post=new T.CylinderGeometry(.42,.5,1,10),roof=new T.ConeGeometry(.71,1,4).rotateY(Math.PI/4),pi=Math.PI
-const mats=new Map()
-function mesh(parent,g,c,x,y,z,w,h,d){
- if(!mats.has(c))mats.set(c,new T.MeshLambertMaterial({color:c,flatShading:true}))
- const o=new T.Mesh(g,mats.get(c));o.scale.set(w,h,d);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o
-}
-const group=(parent=scene,x=0,y=0,z=0)=>{let o=new T.Group();parent.add(o);o.position.set(x,y,z);return o}
-const world=group(),box=(...a)=>mesh(world,cube,...a),ball=(...a)=>mesh(world,orb,...a),pole=(...a)=>mesh(world,post,...a)
-const cream=0xffe5b6,white=0xfff8eb,blue=0x173578,gold=0xffb62b,red=0xd74d39,black=0x242336
-function label(str,x,y,z,w,h,rot=0){
- let c=document.createElement('canvas');c.width=1536;c.height=256
- let ctx=c.getContext('2d');ctx.fillStyle='#10295e';ctx.fillRect(0,0,1536,256);ctx.strokeStyle='#ffcc58';ctx.lineWidth=10;ctx.strokeRect(10,10,1516,236)
- ctx.fillStyle='#ffdf84';ctx.textAlign='center';ctx.font='bold 140px Georgia';ctx.fillText(str,768,175,1440)
- let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));m.position.set(x,y,z);m.rotation.y=rot;scene.add(m)
-}
-box(0x61b959,0,-.21,0,180,.3,180)
-for(let x=-5;x<5;x++)for(let z=-26;z<29;z++)box([0xe0bca4,0xe6c2aa,0xe8c6b0][Math.abs(x*7+z*13)%3],x+.5,-.055,z+.5,1,.11,1)
-for(let z of [-11,5,-22])for(let s of [-1,1])box(0xe2c2a3,10*s,-.055,z,10,.11,4)
-for(let s of [-1,1]){
- for(let z=-26;z<28;z++)if(![-11,5,-22].some(a=>Math.abs(z+.5-a)<2))box(z%2?white:black,5.14*s,.06,z+.5,.28,.2,1)
- let x=6*s
- box(cream,x,3,13,1.7,6,1.7);box(blue,x,3.2,13.86,1.1,4.6,.04)
- for(let y of [.25,.75,5.7,6.1])box(y===.75?gold:white,x,y,13,2,.26,2)
- mesh(world,roof,red,x,6.7,13,2.45,1.05,2.45);ball(gold,x,7.27,13,.3,.4,.3)
- for(let j of [-1,1])pole(white,x+j*.65,3.25,13.89,.24,4.8,.24)
- box(cream,18*s,1,13,22,2,1);box(red,18*s,2.05,13,22,.15,1.2)
- for(let j=9;j<30;j+=3){box(white,j*s,1.17,13,.6,2.34,1.3);box(blue,j*s,.29,13,.68,.58,1.36)}
- for(let j=0;j<3;j++){
- let u=(8+j*2)*s;pole(black,u,2.3,14,.08,4.6,.08);ball(gold,u,4.68,14,.17,.17,.17)
- box(j===1?gold:blue,u+.44*s,3.53,14,.84,2,.04);box(white,u+.44*s,3,14.03,.84,.14,.03).rotation.z=.49*s
- }
-}
-// Edging, gate lanterns, fluted pillars and hand-painted house colours.
-for(const s of [-1,1]){
- for(let z=-25;z<23;z+=2){
-  if(Math.abs(z+11)>2&&Math.abs(z-5)>2&&Math.abs(z+22)>2)
-    box(0xb8765c,4.69*s,.004,z,.14,.008,2)
- }
- for(const z of [14.1,11.9]){
-  box(black,5.97*s,3.21,z,.43,.73,.4)
-  box(0xffca60,5.97*s,3.23,z,.46,.53,.42)
-  mesh(world,roof,black,5.97*s,3.71,z,.7,.32,.66)
- }
- for(let i=0;i<3;i++)box(gold,s*(4.64-i*.17),4.01,13,.14,.16,1.35)
- for(let j=0;j<4;j++){
-  const z=-18+j*8,x=s*7.5
-  pole(black,x,2.42,z,.126,4.9,.126)
-  ball(gold,x,4.94,z,.24,.24,.24)
-  box(black,x-s*.42,4.74,z,.9,.066,.08)
-  box(j%2?blue:0xd64b3b,x-s*.5,3.77,z,.81,1.83,.055)
-  for(let k=0;k<3;k++)box(k===1?white:gold,x-s*.5,3.46+.22*k,z,.78,.107,.068).rotation.z=-s*.48
- }
-}
-box(cream,0,5,13,11,1.8,1.18)
-for(let y of [4.12,5.89])box(white,0,y,13,11.5,.17,1.55)
-mesh(world,roof,red,0,6.44,13,11.8,1,2)
-label('CALEB UNIVERSITY',0,5,13.61,10.1,1.44)
-label('PLAY YOUR CAMPUS',0,5,12.39,10,1.44,pi)
-function building(x,z,a,name,w,floors){
- let g=group(world,x,0,z);g.rotation.y=a
- let b=(...args)=>mesh(g,cube,...args),h=3.4*floors
- const accent=name==='Library'?0x25477e:name==='David Hall'?0x397061:name==='New Cafeteria'?0xc44732:0x7c4250
- b(cream,0,h/2,-6,w,h,11)
- b(accent,0,.28,-.456,w,.56,.112)
- for(let side of [-1,1]){
-  b(accent,side*1.12,1.37,-.15,.22,2.74,.65)
-  b(gold,side*1.12,2.64,-.12,.29,.13,.79)
-  b(0x633f39,side*2.75,.31,.22,1.32,.62,.46)
-  b(0xb56640,side*2.75,.6,.22,1.42,.12,.52)
-  for(let j=0;j<9;j++){
-    const u=side*(2.22+j*.13)
-    mesh(g,orb,j%2?0x2a8753:0x5eaf38,u,.76,.25,.36,.5,.48)
-    mesh(g,orb,j%2?0xffb036:0xff6355,u,.98+j%2*.07,.27,.15,.18,.16)
-  }
- }
- b(accent,0,2.75,.065,6.75,.13,1.18)
- b(gold,0,2.84,.065,6.8,.044,1.26)
- for(let i=0;i<9;i++) b(i%2?0x9e4734:0xa54e36,0,h+.18+i*.18,-.42-i*.53,w+.75-i*.94,.08,.14)
- mesh(g,roof,red,0,h+1,-6,w+1,2,12.6)
- for(let j=0;j<floors;j++){
- let y=j*3.4
- b(white,0,y+3.32,-5.6,w+.5,.26,11.8)
- for(let k=-6;k<=6;k+=2){
- b(white,k,y+1.56,-.46,1.55,2.35,.15)
- const pane=b(0x23476a,k,y+1.55,-.33,1.28,2.08,.15)
- if((j+Math.abs(k)/2+floors)%3!==1&&k!==0)panes.push(pane)
- b(0x65a0bb,k,y+2.31,-.245,1.28,.5,.02)
- b(0x477993,k,y+1.8,-.245,1.28,.37,.02)
- b(white,k,y+.48,-.31,1.72,.105,.47)
- if(j===0&&Math.abs(k)>1){
-  b(accent,k,y+2.78,.02,1.8,.14,.91).rotation.x=.16
-  b(gold,k,y+2.66,.45,1.8,.1,.06)
- }
- b(white,k,y+1.6,-.22,.06,2.1,.1);b(white,k,y+2,-.22,1.3,.08,.1)
- if(k%4===0)mesh(g,post,white,k,y+1.6,.15,.37,3.2,.37)
- }
- for(let side of [-1,1])for(let m=2;m<11;m+=2){b(white,side*w/2,y+1.6,-m,.1,2.3,1.5);b(0x426489,side*w/2+side*.08,y+1.6,-m,.1,2,1.3)}
- }
- b(0x14282b,0,1.3,-.1,2.28,2.7,.35)
- b(0xe9b578,0,2.51,.112,1.93,.09,.07)
- for(const side of [-1,1]){
-  b(0x314866,side*.87,1.25,.092,.31,2.38,.04)
-  b(0x6494ac,side*.87,2.126,.12,.31,.39,.021)
-  b(gold,side*.72,1.262,.151,.05,.424,.055)
-  b(0xa15a34,side*.87,.54,.088,.34,.708,.049)
- }
- label(name.toUpperCase(),x+.45*Math.sin(a),3.35,z+.45*Math.cos(a),6.6,1.17,a)
-}
-building(0,-26,0,'Caleb University',20,3)
-for(let i=1;i<=4;i++){let s=i%2?-1:1;building(s*15,i<3?-11:5,-s*pi/2,places[i][0],14,i===3?1:2)}
-let seed=7
-function rand(){return (seed=seed*16807%2147483647)/2147483647}
-// Curved palm blades replace dozens of overlapping solids per tree.
-const blade=new T.BufferGeometry(),vertices=[],indices=[]
-for(let i=0;i<=9;i++){
- const t=i/9,w=.39*Math.sin(Math.PI*t)**.68+.015
- for(const side of [-1,0,1])vertices.push(t*3,1.75*t-2.43*t*t-Math.abs(side)*w*.47,side*w)
- const n=i*3
- if(i<9)for(let k=n;k<n+2;k++)indices.push(k,k+1,k+3,k+1,k+4,k+3)
-}
-blade.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-blade.setIndex(indices);blade.computeVertexNormals()
-function palm(x,z,h){
- for(let i=0;i<10;i++)pole(i%2?0x965231:0xbc7740,x,h*(i+.5)/10,z,.42-i*.017,h/10+.045,.42-i*.017)
- for(let j=0;j<15;j++){
-  const leaf=mesh(world,blade,[0x247244,0x50a443,0x84bf32,0x277856][j%4],x,h,z,.88+(j%3)*.13,1,1)
-  leaf.rotation.order='YXZ';leaf.rotation.y=j*2.4;leaf.rotation.z=(j%5)*.182-.35
- }
- for(let j=0;j<4;j++)ball(0x7ba238,x+Math.cos(j*1.57)*.21,h-.3,z+Math.sin(j*1.57)*.21,.35,.5,.35)
-}
-for(let s of [-1,1]){
- for(let z of [-20,-14,-7,0,7,19])palm(s*7,z,5.6+rand()*2)
- for(let i=0;i<120;i++){
- let z=rand()*47-24;if(Math.abs(z-5)<3||Math.abs(z+11)<3)continue
- let x=s*(5.7+rand()*1.4);ball(0x398343,x,.2,z,1,.88,1)
- ball([0xff4d78,0xffba22,white][i%3],x,.62,z,.27,.27,.27)
- }
- for(let i=0;i<55;i++){
- let x=(i%2?31+rand()*7:rand()*38)*s,z=i%2?rand()*65-35:(i%3?30:-32)
- pole(0x705037,x,2,z,1,5,1)
- ball([0x347849,0x68a537,0x33895b][i%3],x,5,z,7,5+rand()*6,7)
- }
-}
-for(let s of [-1,1]){
- for(let i=0;i<10;i++){
- const x=(10+rand()*13)*s,z=15+rand()*5
- ball(i%2?0x56a839:0x267a47,x,3.4,z,4,4,4);pole(0x975829,x,1.3,z,.48,3,.48)
- }
-}
-
-// Draw a single translucent, world-aligned shade layer. No texture uploads per frame.
-const shade=document.createElement('canvas')
-shade.width=shade.height=1024
-const q=shade.getContext('2d')
-q.translate(512,512);q.scale(16,16)
-q.fillStyle='#321d4a'
-q.globalAlpha=.17
-for(const sign of [-1,1]){
- for(const z of [-11,5])q.fillRect(sign*15-1.5,z-7,3,14)
- for(const z of [-20,-14,-7,0,7,19]){
-  q.save()
-  q.translate(sign*7,z)
-  q.rotate(-.56)
-  q.fillRect(0,-.126,4.4,.25)
-  q.translate(4.4,0)
-  for(let k=0;k<11;k++){
-   q.rotate(2.4)
-   q.beginPath()
-   q.ellipse(1.24,0,1.42,.22,0,0,pi*2);q.fill()
-  }
-  q.restore()
- }
-}
-q.globalAlpha=.23
-q.fillRect(-2.88,9.55,11,2)
-for(const x of [-6,6]){
- q.beginPath()
- q.moveTo(x-1,13.6);q.lineTo(x+1,13.6);q.lineTo(x+4.13,9.55);q.lineTo(x+2.12,9.55);q.fill()
-}
-const shadePlane=new T.Mesh(new T.PlaneGeometry(64,64),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}))
-shadePlane.rotation.x=-pi/2;shadePlane.position.y=.009;scene.add(shadePlane)
-// Batch static meshes by shape.
-world.updateMatrixWorld()
-for(let geometry of [cube,orb,post,roof,blade]){
- let list=[];world.traverse(o=>{if(o.geometry===geometry)list.push(o)})
- let m=new T.InstancedMesh(geometry,new T.MeshLambertMaterial({flatShading:true}),list.length)
- if(geometry===blade)m.material.side=T.DoubleSide
- list.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);m.setColorAt(i,o.material.color)})
- m.castShadow=m.receiveShadow=true;scene.add(m)
-}
+const pi=Math.PI
+const campusScene=buildCampus(T,scene,panes)
+const effects=atmosphere(T,scene,campusScene,mobile)
 const light=daylight(scene,sun,fill,panes)
-scene.remove(world)
+
 const exterior=scene.children.filter(o=>!o.isLight)
 const rooms=new Map()
 let indoors=0,walking=null,compatible=false
@@ -339,7 +153,7 @@ function roomMenu(flat=flatOf(id)){
 function onBed(){
  if(!me||me.p.emote!=='Sit')return false
  const {x,z}=me.p
- return (Math.abs(x-19)<.1||Math.abs(x-23)<.1)&&Math.abs(Math.abs(z+11)-3)<.1
+ return (Math.abs(local(2,x,z).v-4)<.1||Math.abs(local(2,x,z).v-8)<.1)&&Math.abs(Math.abs(local(2,x,z).u)-3)<.1
 }
 function switchRoom(next){
  if(next===indoors)return
@@ -369,7 +183,7 @@ function animateClassmates(t,dt){
      indoors===3?[[3.42,4,-pi/2,true],[-3.42,4,pi/2,true],[2,8.52,pi,false]]:
      [[-2.63,2.88,0,false],[3.95,5.84,0,false]]
    if(indoors===3&&ayo.practice()&&![...players.values()].some(r=>r!==me&&r.p.emote==='Sit'&&inside(r.p.x,r.p.z)===3)){
-     const seat=me.p.z>5?2:-2
+     const seat=local(3,me.p.x,me.p.z).u<0?2:-2
      const rival=2-(ayo.level()??0)
      spots[rival]=[seat,6,seat===2?pi/2:-pi/2,true]
    }
@@ -385,9 +199,9 @@ function animateClassmates(t,dt){
    return
   }
   o.body.visible=true
-  const a=t*.27+i*2.12
+  const a=t*.22+i*2.12
   const before=o.body.position.z
-  o.body.position.set(i===0?-3.4:i===1?3.5:-2.45,0,Math.sin(a)*10+(i===2?-8:0))
+  o.body.position.set(i===0?-3.4:i===1?3.5:24.5,.04,i===2?-47+Math.sin(a)*11:23+Math.sin(a)*12)
   o.body.rotation.y=Math.cos(a)>0?pi:0
   pose(o,t,stride(o,dt,Math.abs(before-o.body.position.z)))
  })
@@ -409,7 +223,7 @@ function student(look,guest){
 const players=new Map(),visited=new Set(),keys={},dialog=document.querySelector('dialog'),panel=document.querySelector('section')
 let me,id,ws,yaw=0,pitch=.16,jx=0,jz=0,look=[0,0,0,0],timer,area=0
 if(look.length===3)look.push(0)
-let intro=true,appearanceSync=false,savedDecor=false
+let faceUntil=0,intro=true,appearanceSync=false,savedDecor=false
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
 function send(o){if(ws?.readyState===1)ws.send(JSON.stringify(o))}
 function removeStudent(body){
@@ -427,10 +241,10 @@ window.addEventListener('message',event=>{
  appearanceKey='calebLife.look.'+uid
  try{
    const saved=JSON.parse(localStorage.getItem(appearanceKey))
-   if(Array.isArray(saved)&&saved.length===4&&saved.every(x=>Number.isInteger(x)&&x>=0&&x<4))look=saved
+   if(Array.isArray(saved)&&[4,11].includes(saved.length)&&saved.every(x=>Number.isInteger(x)&&x>=0&&x<4))look=saved
  }catch{}
  if(!endpoint.startsWith('wss://'))return
- const receivePlayers=roster()
+ const receivePlayers=roster(),features=new Map()
  sendMovement=movementSender(send)
  ws=new WebSocket(endpoint)
  ws.onopen=()=>ws.send(token)
@@ -438,6 +252,10 @@ window.addEventListener('message',event=>{
  ws.onclose=e=>{photoMode.reset();phone.reset();ayo.reset(false);if([4010,4005,4004,4003].includes(e.code)){dialog.close();window.parent.postMessage({lifeClosed:e.code},location.origin);return}$('online').textContent='Reconnecting';setTimeout(connect,2400)}
  ws.onmessage=e=>{
  let m=typeof e.data==='string'?JSON.parse(e.data):{players:receivePlayers(e.data)}
+ if(m.features){
+   for(const [key,values] of Object.entries(m.features))features.set(Number(key),values)
+   return
+ }
  if(account.receive(m))return
  if(m.work){phone.receive(m.work);return}
  if(m.bags){bags=m.bags;return}
@@ -470,8 +288,15 @@ window.addEventListener('message',event=>{
  if(m.walkNotice){toast(m.walkNotice);return}
  if(m.walking!==undefined){walking=m.walking;intro=false;return}
  if(m.arrived!==undefined){
+   faceUntil=performance.now()+850
    walking=null
    if(m.arrived===11||m.arrived===12) setTimeout(()=>{if(!dialog.open&&me?.p.emote==='Sit'&&inside(me.p.x,me.p.z)===3)ayo.open()},350)
+   return
+ }
+ if(m.id&&m.campus!==2){
+   menu('Campus update required')
+   panel.textContent='This server is running the earlier campus. Reconnect after the room update.'
+   ws.onmessage=null
    return
  }
  if(m.id){
@@ -488,8 +313,9 @@ window.addEventListener('message',event=>{
  if(m.chatError){if($('notice'))$('notice').textContent=m.chatError;else toast(m.chatError);return}
  if(m.chat){socialUI.receive(m);return}
  if($('online').textContent!==m.players.length+' online')$('online').textContent=m.players.length+' online'
- for(let [i,o] of players)if(!m.players.some(p=>p.id===i)){removeStudent(o.body);players.delete(i)}
- for(let p of m.players){
+ for(let [i,o] of players)if(!m.players.some(p=>p.id===i)){removeStudent(o.body);players.delete(i);features.delete(i)}
+ for(const base of m.players){
+ const p={...base,look:[...base.look,...(features.get(base.id)||[])]}
  let o=players.get(p.id)
  if(!o||o.alias!==playerName(p.id)||o.look!==String(p.look)||o.bag!==(bags[p.id]||0)){
  if(o)removeStudent(o.body)
@@ -499,9 +325,9 @@ window.addEventListener('message',event=>{
  if(p.id===id){
  me=o;area=zone(p.x,p.z);if($('place').textContent!==places[area][0])$('place').textContent=places[area][0]
  let [,x,z]=places[area]
- updateDay(p);if(area&&!visited.has(area)&&Math.hypot(p.x-x,p.z-z)<3.8){
+ updateDay(p);if(furnished(area)&&!visited.has(area)&&Math.hypot(p.x-x,p.z-z)<3.8){
  visited.add(area);$('score').textContent=visited.size+'/5';$('bar').value=visited.size
- let next=places.find((v,i)=>i&&!visited.has(i))
+ let next=places.find((v,i)=>furnished(i)&&!visited.has(i))
  $('goal').textContent=next?'Visit '+next[0]:'Campus explorer!'
  toast(next?'✓ '+places[area][0]+' discovered':'★ Campus tour complete!')
  }
@@ -531,18 +357,6 @@ function walk(index){
  intro=false
  send({walk:index})
 }
-let tour
-async function openTour(){
- if(!me||ayo.busy()||walking!==null){toast('Finish your game or walk first.');return}
- try{
-  const {createTour}=await import('./tour.js')
-  if(!dialog.open||!$('tourStart')||!me)return
-  tour??=createTour(r)
-  send({x:0,z:0});onblur()
-  dialog.close()
-  tour.open(look)
- }catch{toast('Tour unavailable. Reload campus to retry.')}
-}
 function travel(){atlas.open()}
 $('quest').onclick=$('where').onclick=travel
 function chat(){socialUI.chat()}
@@ -554,7 +368,7 @@ function avatar(){
 }
 function emotes(){menu('Emotes');for(let emote of ['Wave','Dance','Sit'])button(emote,()=>{send({emote});dialog.close()})}
 function friends(){socialUI.people()}
-$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Visit all five destinations on foot or use Map. Select a campus destination to walk through its entrance. Move manually to take control. Tap People to find a player’s area. Select Walk here to follow the gold dots or Fast travel to jump there. Area chat reaches your location. Nearby reaches anyone within 8 m. Mute hides a guest’s messages for this session. Keep personal details private.'}
+$('help').onclick=()=>{menu('Play your campus');panel.textContent='Walk with WASD, arrows or the joystick. Hold Shift to run. Drag the scene to look around. Open Map to find landmarks. Choose Walk inside for furnished buildings, Walk here for outdoor stops, or Directions to follow the gold dots. Move manually to take control. Tap People to find a player’s area. Area chat reaches your location. Nearby reaches anyone within 8 m. Mute hides a guest’s messages for this session. Keep personal details private.'}
 ;['Map','People','Chat','Emotes','Avatar'].forEach((name,i)=>{
  let b=button(name,[travel,friends,chat,emotes,avatar][i],document.querySelector('nav'))
  b.innerHTML=icon(['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2a7 5 0 0 1 14 0v2M17 4q6 3 0 7M19 15q4 1 3 6','M4 3h16q2 0 2 2v11q0 2-2 2H9l-6 4V5q0-2 1-2M8 9h9M8 13h6','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 14q4 6 8 0M9 9v1M15 9v1','M8 3q4 6 8 0l6 4-3 5-2-1v10H7V11l-2 1-3-5z'][i])+name
@@ -564,7 +378,7 @@ const startAyo=()=>{
  else walk('table')
 }
 function atBoard(){
- return me && inside(me.p.x,me.p.z)===3 && me.p.emote==='Sit' && Math.abs(me.p.x+21)<.25 && Math.abs(Math.abs(me.p.z-5)-2)<.25
+ return me && inside(me.p.x,me.p.z)===3 && me.p.emote==='Sit' && Math.abs(local(3,me.p.x,me.p.z).v-6)<.25 && Math.abs(Math.abs(local(3,me.p.x,me.p.z).u)-2)<.25
 }
 $('exitRoom').onclick=()=>walk(indoors)
 $('interact').onclick=()=>{
@@ -589,7 +403,6 @@ const rush=challenge({scene,menu,button,dialog,look:()=>look,players,send,
  if(me){removeStudent(me.body);const next=student(look,id);next.p=me.p;next.body.position.copy(me.body.position);players.set(id,next);me=next}
  prev=0;lastFrame=''}})
 onkeydown=e=>{
- if(tour?.active)return
  if(photoMode.active){
    if(e.key==='Escape')photoMode.close()
    if(e.key===' '&&e.target===document.body&&!e.repeat)$('takeShot').click()
@@ -619,7 +432,7 @@ function input(){
  return {x:(x*c+z*s)/n,z:(z*c-x*s)/n,run:!!keys.shift||Math.hypot(jx,jz)>.95}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){onblur();send({x:0,z:0})}})
-onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(102,2*Math.atan(.48/camera.aspect)*180/pi+8):64;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35,1100/innerWidth));r.setSize(innerWidth,innerHeight,false)}
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=camera.aspect<1?Math.min(88,2*Math.atan(.35/camera.aspect)*180/pi+5):64;camera.updateProjectionMatrix();r.setPixelRatio(Math.min(devicePixelRatio,mobile?1:1.35,1100/innerWidth));r.setSize(innerWidth,innerHeight,false)}
 onresize();connect()
 let lastFrame='',prevTime=0
 function turn(body,angle,dt){
@@ -628,13 +441,12 @@ function turn(body,angle,dt){
 }
 function draw(ms){
  requestAnimationFrame(draw)
- if(tour?.active){
-  if(!dialog.open&&ws?.readyState===1){tour.draw(ms);return}
-  tour.close()
- }
  if(rush.draw(r,ms)||renderStudio(r,ms*.001)||!me)return
  // Keep room updates flowing under the phone without rendering campus at full speed.
- if(phone.active()&&ms-prev<100)return
+ if(dialog.open&&panel.classList.contains('atlas')){
+   atlas.update(ms,yaw);return
+ }
+ if(phone.active()&&ms-prev<240)return
  const dt=Math.min(.06,(ms-prev)/1000);prev=ms
  if(!dialog.open)yaw+=dt*1.6*((keys.q||0)-(keys.e||0))
  const cmd=input(),moving=!!(cmd.x||cmd.z)
@@ -650,16 +462,16 @@ function draw(ms){
  switchRoom(room)
  light(photoMode.active?photoMode.tone:timeOfDay(hour),room,t)
  animateClassmates(t,dt)
- const nearDoor=!room&&area>0&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
+ const nearDoor=!room&&furnished(area)&&Math.hypot(me.p.x-places[area][1],me.p.z-places[area][2])<4
  const use=$('interact')
  const label=walking!==null?'Stop walking':nearDoor?'Enter '+places[area][0]:
    room&&room===phone.task()?'Take photo':room===3?(atBoard()?'Play Ayo':'Sit at Ayo table'):room===2&&hall?'My room · '+myRoom():room===2?(me.p.emote==='Sit'?'Rest on bed':'Go to bed'):room?actions[room]:''
  if(use.textContent!==label){use.textContent=label;use.hidden=!label}
- if(walking!==null && me.p.move&&!moving){
+ if((walking!==null&&me.p.move||ms<faceUntil)&&!moving&&!dragging&&!photoMode.active){
    const angle=me.p.a-yaw
    yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*4))
  }
- if(moving)intro=false
+ if(moving){intro=false;faceUntil=0}
  for(const rig of players.values()){
  const {body,p}=rig
  const v=body.position,local=p.id===id
@@ -667,13 +479,13 @@ function draw(ms){
  const error=Math.hypot(p.x-v.x,p.z-v.z)
  if(error>4)v.set(p.x,0,p.z)
  if(local&&moving){
-   advance(v,cmd.x,cmd.z,dt*(cmd.run?6.4:3.8))
+   advance(v,cmd.x,cmd.z,dt*(cmd.run?4.6:2.15))
    turn(body,Math.atan2(-cmd.x,-cmd.z),dt)
  }
  if(!local||!moving&&ms-stopTime>140||error>1.6){
    const blend=1-Math.exp(-dt*(local?9:16))
    v.x+=(p.x-v.x)*blend;v.z+=(p.z-v.z)*blend
-   if(local&&intro)body.rotation.y=pi-.23
+   if(local&&intro)body.rotation.y=0
    else if(!local||!moving)turn(body,p.a,dt)
  }
  if(!local){
@@ -683,12 +495,12 @@ function draw(ms){
  }
  const travel=Math.hypot(v.x-oldX,v.z-oldZ)
  const dance=p.emote==='Dance',sit=p.emote==='Sit'
- const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local?cmd.run:travel>dt*5)
+ const swing=dance?Math.sin(t*9)*.45:stride(rig,dt,travel,local&&moving?cmd.run:travel>dt*3)
  if(local&&photoMode.active&&!sit){
    body.rotation.y=yaw+pi-.18
    pose(rig,t,0,photoMode.pose===2,false,photoMode.pose===1)
  }else pose(rig,t,swing,dance,sit,p.emote==='Wave')
- if(room===2 && sit && (Math.abs(p.x-19)<.1||Math.abs(p.x-23)<.1) && Math.abs(Math.abs(p.z+11)-3)<.1){
+ if(room===2 && sit && [4,8].some(v=>Math.abs(local(2,p.x,p.z).v-v)<.1) && Math.abs(Math.abs(local(2,p.x,p.z).u)-3)<.1){
    rig.g.position.y+=.28
    rig.g.position.z=.84
  }else rig.g.position.z=0
@@ -710,23 +522,20 @@ function draw(ms){
    const px=center.x+(x-center.x)*follow,pz=center.z+(z-center.z)*follow
    const depth=close?5.32:5.65
    camera.position.set(px+Math.sin(yaw)*depth,3.4+pitch*2,pz+Math.cos(yaw)*depth)
-   if(room===5)camera.position.x=Math.max(-6.2,Math.min(6.2,camera.position.x))
-   else camera.position.z=Math.max(places[room][2]-6.2,Math.min(places[room][2]+6.2,camera.position.z))
+   clampCamera(room)
    const seatedPanel=close&&dialog.open&&panel.classList.contains('ayoPanel')&&camera.aspect<.9
    camera.lookAt(px-Math.sin(yaw)*1.25,seatedPanel?-2.05:close?1.14:1.38,pz-Math.cos(yaw)*1.25)
  }else{
- while(d<(intro?4.56:5.68)&&freeCamera(x+s*d,z+c*d))d+=.1
- camera.position.set(x+s*d,1.62+d*(pitch+.16),z+c*d)
- camera.lookAt(x-s*3,1.7-3*pitch+(intro?.53:.56),z-c*3)
+ while(d<(intro?5.6:5.48)&&freeCamera(x+s*d,z+c*d))d+=.1
+ camera.position.set(x+s*d,1.92+d*(pitch+.13),z+c*d)
+ camera.lookAt(x-s*3,1.53-3*pitch+(intro?.65:.48),z-c*3)
  }
  if(photoMode.active){
    if(!onBed()&&!atBoard()){
      const range=room?3.95:Math.max(.86,Math.min(4.3,d))
      camera.position.set(x+Math.sin(yaw)*range,1.93+pitch*2.8,z+Math.cos(yaw)*range)
      if(room){
-       const axis=room===5?'x':'z'
-       const center=room===5?0:places[room][2]
-       camera.position[axis]=Math.max(center-6.2,Math.min(center+6.2,camera.position[axis]))
+       clampCamera(room)
      }
      camera.lookAt(x,1.26+(photoMode.zoom-1)*.46,z)
    }
@@ -734,16 +543,25 @@ function draw(ms){
      camera.zoom=photoMode.zoom
      camera.updateProjectionMatrix()
    }
-   r.render(scene,camera)
+   effects.render(r,camera,photoMode.tone,room)
    photoMode.afterRender()
    return
  }
  if(room===2&&draftStyle!==null&&dialog.open&&panel.classList.contains('decor'))return focusBed()
  const frame=[room,innerWidth,innerHeight,yaw,pitch,...Array.from(players.values(),o=>[o.p.id,o.body.position.x.toFixed(3),o.body.position.z.toFixed(3),o.look,o.p.emote,o.p.move])].join()
  if(!moving&&frame===lastFrame&&ms-prevTime<(mobile?65:42)&&![...players.values()].some(o=>o.p.move||o.p.emote))return
- lastFrame=frame;prevTime=ms;r.render(scene,camera)
+ lastFrame=frame;prevTime=ms
+ effects.render(r,camera,timeOfDay(hour),room)
+ atlas.labels(ms,room)
 }
-function freeCamera(x,z){return z> -25.7&&!(Math.abs(x)>14.6&&z<12.5&&z>-18.4)&&!(Math.abs(x)>5&&Math.abs(z-13)<.95)}
+function clampCamera(room){
+ const p=local(room,camera.position.x,camera.position.z)
+ const {x,z}=point(room,Math.max(-6.25,Math.min(6.25,p.u)),p.v)
+ camera.position.x=x;camera.position.z=z
+}
+function freeCamera(x,z){
+ return !inside(x,z)&&!obstacles.some(([a,b,w,d])=>Math.abs(x-a)<w/2+.12&&Math.abs(z-b)<d/2+.12)
+}
 requestAnimationFrame(draw)
 // Local practice mode. These stats carry no persistent value.
 let energy=70,points=0,hour=8,days=1,near=false
@@ -770,7 +588,7 @@ function day(){
  if(points>=10||hour>=18){
  panel.textContent=points>=10?'You made the honour roll!':'Classes are over. Try balancing your study time and breaks tomorrow.'
  button('Start next day',()=>{days++;energy=70;hour=8;points=0;syncDay();dialog.close()})
- }else if(near&&area){
+ }else if(near&&furnished(area)){
  let i=area
  if(i===2&&hall&&!onBed()){
    button(indoors===2?'Go to bed':'Walk to David Hall',()=>walk(indoors===2?'bed':7))
@@ -784,7 +602,7 @@ function day(){
 }
 $('day').onclick=day
 
-const atlas=campus({openTour,
+const atlas=campus({camera,
   scene,players,self:()=>me,menu,button,panel,dialog,visited,actions,toast,day,
   travel:walk
 })
@@ -832,7 +650,7 @@ const photoMode=makeCamera({
    const print=document.createElement('canvas')
    try{
      if(scale>1)r.setSize(innerWidth*scale,innerHeight*scale,false)
-     r.render(scene,camera)
+     effects.render(r,camera,photoMode.tone,indoors)
      const size=Math.min(1,1440/Math.max(r.domElement.width,r.domElement.height))
      print.width=Math.round(r.domElement.width*size);print.height=Math.round(r.domElement.height*size)
      print.getContext('2d').drawImage(r.domElement,0,0,print.width,print.height)
@@ -848,7 +666,12 @@ const photoMode=makeCamera({
 })
 const phone=makePhone({
  openCamera:photoMode.open,
- settings:account.settings,
+ settings:()=>{
+  account.settings()
+  const mode=button('',()=>{effects.toggle();update()},dialog.querySelector('.playerSetup'))
+  function update(){mode.textContent='Graphics · '+(effects.enabled()?'Cinematic':'Balanced')}
+  update()
+ },
  avatar:()=>{dialog.close();avatar()},
  playAyo:()=>{dialog.close();startAyo()},
  sprint:()=>{if(indoors){toast('Step outside to start 8 AM Rush.');dialog.close();return}$('rush').click()},
@@ -878,7 +701,7 @@ $('ayo').onclick=startAyo
 $('activities').onclick=()=>{
  menu('Campus')
  panel.className='campusMenu'
- button('3D campus tour · Solo preview',openTour).id='tourStart'
+ button('Explore campus map',travel).id='openAtlas'
  const captions=['','Study desks & books','Room '+myRoom()+(hall?' / Bunk '+letter():''),'Dining hall & Ayo','Stage & seating','Lecture room']
  const counts=places.map(()=>0)
  for(const {p} of players.values())if(p.id!==id&&(inside(p.x,p.z)!==2||flatOf(p.id)===flatOf(id)))counts[inside(p.x,p.z)]++

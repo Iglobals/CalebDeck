@@ -10,3 +10,4 @@ game-server/*.test.js
 !public/assets/caleb-life/
 !public/assets/caleb-life/world.js
 !public/assets/caleb-life/routes.js
+!public/assets/caleb-life/tour-map.js

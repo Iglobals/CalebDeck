@@ -24,8 +24,8 @@ const setting=db.doc('settings/calebLife')
 const sockets=[]
 const edge=process.argv.includes('--edge')
 let server,bridge
-async function until(f,label){
- for(let i=0;i<150;i++){
+async function until(f,label,tries=150){
+ for(let i=0;i<tries;i++){
    const result=await f()
    if(result)return result
    await delay(80)
@@ -121,7 +121,7 @@ try{
  assert.equal((await a.wait('appearanceSaved')).field,'look')
  a.post({walk:7})
  await until(()=>b.players?.some(p=>p.id===first.id&&p.move),'movement')
- await until(()=>a.packets.some(p=>p.arrived===7),'enter David Hall')
+ await until(()=>a.packets.some(p=>p.arrived===7),'enter David Hall',900)
  a.post({hall:{style:17}})
  await until(()=>a.packets.some(p=>p.field==='decor'),'save decor')
  a.post({profile:{nickname:'Kemi22',bed:12}})
@@ -138,7 +138,7 @@ try{
  assert(!b.packets.some(m=>m.appearanceSaved))
  console.log('PASS: saved look and bunk decor restored across sessions with the same Firebase identity')
  back.post({walk:'table'})
- await until(()=>back.packets.some(p=>[11,12].includes(p.arrived)),'Ayo bench')
+ await until(()=>back.packets.some(p=>[11,12].includes(p.arrived)),'Ayo bench',900)
  back.post({ayo:'practice',level:0})
  const round=(await back.wait('ayo')).ayo
  assert.equal(round.opponent.target,6)
@@ -147,7 +147,7 @@ try{
  back.post({ayo:'leave',number:round.number})
  await until(()=>back.packets.some(p=>p.ayo?.closed),'leave practice')
  back.post({walk:0})
- await until(()=>back.packets.some(p=>p.arrived===0),'return to gate')
+ await until(()=>back.packets.some(p=>p.arrived===0),'return to gate',900)
  console.log('PASS: walk to café, start cup, opponent response and leave')
  if(!edge){
    await setting.set({live:true})

@@ -6,7 +6,7 @@ import {attachAyo} from './ayo.js'
 import {free,inside} from '../public/assets/caleb-life/world.js'
 
 function setup(){
- const clients=[1,2,3].map(id=>Object.assign(new EventEmitter(),{p:{id,x:0,z:20},links:new Map(),readyState:1}))
+ const clients=[1,2,3].map(id=>Object.assign(new EventEmitter(),{p:{id,x:0,z:46},links:new Map(),readyState:1}))
  const send=(c,data)=>c.last=data
  for(const c of clients){
   setupWalking(c,{clients},send)
@@ -21,7 +21,7 @@ function finish(c){
   walkTick(c)
   assert.ok(Math.hypot(c.p.x-x,c.p.z-z)<=.221)
   assert.ok(free(c.p.x,c.p.z))
-  assert.ok(++steps<600)
+  assert.ok(++steps<1800)
  }
 }
 test('continuous journeys through doors, seat reservation, manual interruption',()=>{

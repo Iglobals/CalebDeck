@@ -9,7 +9,7 @@ function campus(){
  const instance={clients:new Set()}
  const send=(c,data)=>c.packet=data
  for(let id=1;id<=25;id++){
-   const c=Object.assign(new EventEmitter(),{p:{id,x:18,z:-11}})
+   const c=Object.assign(new EventEmitter(),{p:{id,x:110,z:-14}})
    instance.clients.add(c)
    setupWalking(c,instance,send)
    c.change=joinHall(c,instance,send)
@@ -54,7 +54,7 @@ test('restore respects occupants, decor follows the resident and clears on exit'
    peer.p.x=0
    peer.change({restore:true,bed:26,style:17},1)
    peer.change({restore:true,bed:27,style:3},2)
-   peer.p.x=18
+   peer.p.x=110
  }
  assert.equal(a.bunk,26)
  assert.equal(b.bunk,1)

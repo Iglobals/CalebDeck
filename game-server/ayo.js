@@ -155,7 +155,7 @@ export function attachAyo(c,room,send){
         if(!c.seatFree(seat)||!c.walkTo(seat))return release(match,'The other bench is occupied')
         match.approaching=true
         clearTimeout(match.timer)
-        match.timer=setTimeout(()=>release(match,'Invitation expired'),60000)
+        match.timer=setTimeout(()=>release(match,'Invitation expired'),90000)
         match.timer.unref?.()
         for(const player of match.seats)tell(player,{approaching:true})
         c.seated=()=>{

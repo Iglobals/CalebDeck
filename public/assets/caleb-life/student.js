@@ -49,25 +49,29 @@ function batch(parent){
  return add
 }
 export function model(parent,look,champion=false,bag=0){
- const [tone,fit,style,extra=0]=look
+ const [tone,fit,style,extra=0,shape=0,iris=0,brows=0,nose=0,mouth=0,ears=0,build=0]=look
  const skin=tones[tone],coat=kits[fit],navy=0x19203c,hair=0x211724,cream=0xfff7ea,ink=0x130f1a,gold=0xffba33
- const body=joint(parent),g=joint(body),legs=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.025,0)
- head.scale.set(.626,.703,.626)
+ const body=joint(parent),g=joint(body),legs=[],feet=[],arms=[],knees=[],elbows=[],head=joint(g,0,2.025,0)
+ head.scale.set([.626,.695,.57,.67][shape],[.703,.65,.77,.735][shape],.626)
+ g.scale.x=[1,.92,1.095,1.17][build]
+ head.scale.x/=g.scale.x
  const footShadow=new T.Mesh(disk,shadow);footShadow.rotation.x=-Math.PI/2
- footShadow.position.y=.014;footShadow.scale.set(.53,.33,1);body.add(footShadow)
+ footShadow.position.y=.046;footShadow.scale.set(.53,.33,1);body.add(footShadow)
  const face=batch(head),torso=batch(g)
  face(skin,0,0,0,.367,.384,.355,0,skull)
- face(skin,0,-.062,-.35,.055,.043,.042)
- face(0x521e27,0,-.102,-.333,.103,.067,.074,-2.62,smile)
+ face(skin,0,-.062,-.35,[.055,.072,.046,.065][nose],[.043,.043,.061,.055][nose],.042)
+ face(0x521e27,0,-.102,-.333,[.103,.125,.079,.114][mouth],[.067,.098,.062,.03][mouth],.074,-2.62,smile)
  const eyes=joint(head,0,.005,-.327),eye=batch(eyes)
+ eyes.userData.height=[1,1.18,.78,.91][iris]
+ eyes.scale.x=[1,.97,1.07,.89][iris]
  for(const s of [-1,1]){
-  face(skin,s*.355,-.02,.005,.073,.099,.063)
+  face(skin,s*.355,-.02,.005,[.073,.058,.092,.074][ears],[.099,.082,.117,.126][ears],.063)
   face(0x81392a,s*.38,-.022,-.045,.031,.054,.017)
   if(style>1)face(gold,s*.384,-.106,-.02,.031,.032,.031)
   eye(cream,s*.139,0,0,.058,.052,.033)
   eye(ink,s*.135,0,-.022,.04,.046,.027)
   eye(0xffffff,s*.135-.014,.029,-.048,.014,.016,.009)
-  face(hair,s*.14,.099,-.316,.085,.016,.021,s*.04)
+  face(hair,s*.14,.099,-.316,.085,[.016,.027,.012,.019][brows],.021,s*[.04,.01,-.18,.19][brows])
   eye(hair,s*.143,.037,-.017,.068,.011,.016,s*.03)
   face(0x8c4030,s*.046,-.085,-.37,.012,.007,.009,0,bead)
   if(extra&1)face(navy,s*.145,.001,-.37,.119,.109,.116,0,ring)
@@ -166,12 +170,15 @@ export function model(parent,look,champion=false,bag=0){
   shin(denim,0,-.425,0,.111,.51,.124,0,pants)
   shin(cream,0,-.463,0,.09,.087,.097,0,band)
   shin(coat,0,-.398,0,.092,.034,.1,0,band)
-  shin(cream,0,-.486,-.049,.122,.093,.2)
-  shin(0x242037,0,-.567,-.053,.123,.039,.2,0,band)
-  shin(cream,0,-.545,-.053,.124,.026,.203,0,band)
-  shin(coat,s*.105,-.484,-.049,.024,.019,.087,0,curl,0,.36)
-  for(let k=0;k<3;k++)shin(navy,0,-.403-k*.012,-.094-k*.029,.052,.008,.012,0,bead)
   shin.finish()
+  const foot=joint(knee,0,-.47,0),shoe=batch(foot)
+  feet.push(foot)
+  shoe(cream,0,-.016,-.049,.122,.093,.2)
+  shoe(0x242037,0,-.097,-.053,.123,.039,.2,0,band)
+  shoe(cream,0,-.075,-.053,.124,.026,.203,0,band)
+  shoe(coat,s*.105,-.014,-.049,.024,.019,.087,0,curl,0,.36)
+  for(let k=0;k<3;k++)shoe(navy,0,.067-k*.012,-.094-k*.029,.052,.008,.012,0,bead)
+  shoe.finish()
   const fabricColor=fit===0?cream:coat
   sleeve(fabricColor,0,-.413,0,.113,.493,.127,0,sleeveShape)
   if(fit===0||fit===2)for(let k=0;k<2;k++)sleeve(fit===0?navy:cream,0,-.192-k*.05,0,.113,.03,.127,0,band)
@@ -184,42 +191,53 @@ export function model(parent,look,champion=false,bag=0){
   cuff.finish()
  }
  torso.finish()
- return {body,g,arms,elbows,legs,knees,eyes,head,phones,look:String(look),phase:0,pace:0}
+ return {body,g,arms,elbows,legs,knees,feet,eyes,head,phones,look:String(look),phase:0,pace:0}
 }
 
 // A complete cycle is two steps. Advance it from actual ground displacement.
 export function stride(rig,dt,travel,run=false){
  const amount=travel>.0001 && travel<1.2?travel:0
- rig.phase+=amount*(run?2.35:3.13)
+ // The stance foot travels one stride length times the stance fraction.
+ rig.phase=(rig.phase+amount*2*Math.PI/(run?2.68:2.02))%(2*Math.PI)
+ rig.run=(rig.run||0)+(Number(!!run)-(rig.run||0))*(1-Math.exp(-dt*9))
  rig.pace+=((amount?(run?1:.68):0)-rig.pace)*(1-Math.exp(-dt*18))
- return Math.sin(rig.phase)*rig.pace*.78
+ return Math.cos(rig.phase)*rig.pace*.65
 }
 
 export function pose(o,t,step,dance=false,sit=false,wave=false){
- const {g,head,eyes,legs,knees,arms,elbows,pace}=o
+ const {g,head,eyes,legs,knees,feet,arms,elbows,pace}=o
  const beat=Math.sin(t*3.1)
- let support=0
+ const run=o.run??1,weight=Math.min(1,pace/.68)
+ const contact=.5-.14*run
+ const advance=(2.02+.66*run)*contact*.5*weight
+ const bob=Math.cos(2*o.phase)*(.062+.01*run)*weight
+ const drop=.905-.09*weight-bob
  g.rotation.z=dance?.23*Math.cos(t*9):step*.045
- g.rotation.x=-pace*.102
- g.rotation.y=-step*.13
+ g.rotation.x=-pace*.065
+ g.rotation.y=-step*.09
  head.rotation.y=Math.sin(t*1.5)*.072+step*.12
  head.rotation.z=dance?.16*Math.sin(t*8):-.024
  head.rotation.x=pace*.078
- eyes.scale.y=t%3.7<.115?.09:1
+ eyes.scale.y=t%3.7<.115?.09:eyes.userData.height
  for(let i=0;i<2;i++){
   const sign=i?1:-1,phase=step*sign
-  const lift=Math.max(0,Math.cos(o.phase)*sign)*pace
-  legs[i].rotation.x=sit?1.5:phase+.36*lift+.09*pace
-  knees[i].rotation.x=sit?-1.5:-.06-.88*lift
-  // Match hip height to the lower shoe, including its heel/toe tilt.
-  const hip=legs[i].rotation.x+g.rotation.x,ankle=hip+knees[i].rotation.x
-  const reach=.443*Math.cos(hip)+.567*Math.cos(ankle)-.053*Math.sin(ankle)+.2*Math.abs(Math.sin(ankle))
-  support=Math.max(support,reach)
+  // Solve the thigh and shin against an ankle target. The planted shoe
+  // moves back linearly with ground distance while the free heel lifts.
+  const cycle=(o.phase/(2*Math.PI)+(i?0:.5))%1
+  const swing=Math.max(0,(cycle-contact)/(1-contact))
+  const forward=advance*(swing?-Math.cos(Math.PI*swing):1-2*cycle/contact)
+  const lift=Math.sin(Math.PI*swing)**2*weight*(.155+.18*run)
+  const y=drop-lift
+  const bend=Math.acos(Math.max(-1,Math.min(1,(forward*forward+y*y-.443**2-.47**2)/(2*.443*.47))))
+  const hip=Math.atan2(forward,y)+Math.atan2(.47*Math.sin(bend),.443+.47*Math.cos(bend))
+  legs[i].rotation.x=sit?1.5:hip-g.rotation.x
+  knees[i].rotation.x=sit?-1.5:-bend
+  feet[i].rotation.x=sit?0:bend-hip-lift*1.4
   arms[i].rotation.x=sit?.46:-phase*.94-.18*pace
   elbows[i].rotation.x=i&&wave?.53:sit?1.09:.135+.84*pace
   arms[i].rotation.z=dance?sign*(1.4+Math.cos(t*8)*.7):i&&wave?2.58+Math.sin(t*13)*.45:sign*(.15+beat*.018)
  }
- g.position.y=sit?-.46:support-1.014+.006*beat+.038*Math.max(0,pace-.7)
+ g.position.y=sit?-.46:drop+.10-1.014+.003*beat
 }
 export function release(body){
  body.traverse(o=>{if(o.userData.baked)o.geometry.dispose()})

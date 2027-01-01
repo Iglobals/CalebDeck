@@ -9,7 +9,7 @@ export function preferences(data) {
 }
 
 export function validLook(value) {
-  return Array.isArray(value)&&value.length===4&&value.every(n=>Number.isInteger(n)&&n>=0&&n<4)
+  return Array.isArray(value)&&[4,11].includes(value.length)&&value.every(n=>Number.isInteger(n)&&n>=0&&n<4)
 }
 
 // Older documents contain just the onboarding preferences. Ignore malformed
