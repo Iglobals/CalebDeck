@@ -19,15 +19,22 @@ test('admin checks send no credentials and require a matching ready service',asy
  await assert.rejects(check(),/reach/)
  reply='bad'
  await assert.rejects(check(),/reach/)
- const service='caleb-life:v1'
- reply=JSON.stringify({service,project:'other',ready:true})
- await assert.rejects(check(),/projects differ/)
- reply=JSON.stringify({service,project:'pilot',ready:false})
- await assert.rejects(check(),/Firestore/)
- reply=JSON.stringify({service,project:'pilot',ready:true})
+ const handshake={service:'caleb-life:v1',campus:2,project:'pilot',ready:true,pilotOnly:false}
+ for(const [fields,reason] of [
+   [{project:'other'},/projects differ/],
+   [{ready:false},/Firebase/],
+   [{campus:undefined},/versions differ/],
+   [{campus:1},/versions differ/],
+   [{pilotOnly:undefined},/access policy/],
+   [{pilotOnly:'false'},/access policy/]
+ ]){
+   reply=JSON.stringify({...handshake,...fields})
+   await assert.rejects(check(),reason)
+ }
+ reply=JSON.stringify(handshake)
  closed=false
  assert.equal(await check(),false)
  assert.equal(closed,true)
- reply=JSON.stringify({service,project:'pilot',ready:true,pilotOnly:true})
+ reply=JSON.stringify({...handshake,pilotOnly:true})
  assert.equal(await check(),true)
 })

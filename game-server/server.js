@@ -1,5 +1,5 @@
 import {loadProfile} from './profile.js'
-import {enter,tick} from './room.js'
+import {campusVersion,enter,tick} from './room.js'
 import {getFirestore} from 'firebase-admin/firestore'
 import {currentPilot,launchGate} from './access.js'
 import http from 'node:http'
@@ -44,7 +44,7 @@ room.on('connection',(c,checkOnly)=>{
    try{
      if(binary)throw Error()
      if(raw.toString()==='caleb-life:check:v1'){
-       send(c,{service:'caleb-life:v1',project:process.env.FIREBASE_PROJECT_ID,ready:gate.ready,pilotOnly})
+       send(c,{service:'caleb-life:v1',campus:campusVersion,project:process.env.FIREBASE_PROJECT_ID,ready:gate.ready,pilotOnly})
        c.close(1000)
        return
      }

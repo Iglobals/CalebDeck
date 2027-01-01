@@ -3,7 +3,7 @@ import { pilotProfile } from '../../game-server/edge/profile.js';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ICAClient } from 'iglobals-auth-client';
 import crypto from 'crypto';
-import { adminDb, ensureFirebaseAdmin } from '../../server/firebase-admin.js';
+import { adminDb, ensureFirebaseAdmin, readFirebaseAdminEnv } from '../../server/firebase-admin.js';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyAdmin } from '../../server/verify-admin.js';
@@ -771,6 +771,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (action === 'life-pilot') {
             res.setHeader('Cache-Control', 'private, no-store');
             if (process.env.CALEB_LIFE_EDGE_PILOT !== 'true') return res.status(404).end();
+            // The public Firebase project ID is the only information used by
+            // the credential-free room check. Never read a student profile here.
+            if (req.method === 'GET') {
+                try {
+                    const project = ensureFirebaseAdmin().options.projectId || readFirebaseAdminEnv().projectId;
+                    if (project) return res.status(200).json({ project });
+                } catch { /* Report an unavailable bridge without exposing configuration. */ }
+                return res.status(503).end();
+            }
             if (req.method !== 'POST') return res.status(405).end();
             const token = req.headers.authorization?.match(/^Bearer (\S{1,8192})$/)?.[1];
             if (!token) return res.status(403).end();

@@ -66,6 +66,11 @@ try{
    bridge=http.createServer(async(req,res)=>{
      try{
        assert.equal(req.url,'/api/auth/life-pilot')
+       if(req.method==='GET'){
+         assert.equal(req.headers.authorization,undefined)
+         res.writeHead(200).end(JSON.stringify({project:projectId}))
+         return
+       }
        let body=''
        for await(const chunk of req)body+=chunk
        const result=await pilotProfile(auth,db,req.headers.authorization.slice(7),JSON.parse(body))
@@ -78,13 +83,21 @@ try{
    server=spawn(process.execPath,['server.js'],{cwd:new URL('../',import.meta.url),stdio:'inherit'})
    await until(async()=>{try{return (await fetch('http://127.0.0.1:8791/readyz')).ok}catch{return false}},'ready')
  }
+ for(const site of [origin,env.ADMIN_ORIGIN]){
+   const probe=open({token:'caleb-life:check:v1'},site)
+   const reply=await probe.wait('service')
+   assert.deepEqual(reply,{service:'caleb-life:v1',campus:2,pilotOnly:edge,ready:true,project:projectId})
+   assert.equal(await until(()=>probe.code,'probe closed'),1000)
+   assert.equal(probe.packets.length,1)
+ }
+ console.log('PASS: student and admin probes report campus v2 and the correct access policy without joining')
  const pilot=await identity(true),other=await identity(true),student=await identity(false)
  const withdrawn=await identity(true)
  await pilotAccess(auth,{uid:withdrawn.uid,grant:false,apply:true})
  const withdrawnSocket=open(withdrawn)
  assert.equal(await until(()=>withdrawnSocket.code,'removed tester'),4003)
  console.log('PASS: removed tester denied on reconnect with a previously issued token')
- for(const blocked of edge?[open(student)]:[open(student),open(pilot,env.ADMIN_ORIGIN)])assert.equal(await until(()=>blocked.code,'rejected'),4003)
+ for(const blocked of [open(student),open(pilot,env.ADMIN_ORIGIN)])assert.equal(await until(()=>blocked.code,'rejected'),4003)
  if(process.argv.includes('--browsers')){
    assert(!edge,'Use the Node room for browser checks')
    const {check}=await import('./meeting.cjs')
@@ -104,6 +117,7 @@ try{
  await a.wait('profileError')
  a.post({profile:{nickname:'Kemi',bed:1,uid:student.uid,role:'admin'}})
  const first=await a.wait('id')
+ assert.equal(first.campus,2)
  assert.deepEqual((await db.doc('calebLifeProfiles/'+pilot.uid).get()).data(),{nickname:'Kemi',bed:1})
  const b=open(other)
  await b.wait('onboarding')
@@ -173,7 +187,7 @@ try{
    await until(()=>peers.every(p=>p.players?.length===25),'full room')
    const next=edge?null:await join(23)
    if(edge){
-     for(const [site,status] of [[origin,429],[env.ADMIN_ORIGIN,403]]){
+     for(const [site,status] of [[origin,429],[env.ADMIN_ORIGIN,429],['https://unrelated.example',403]]){
        const probe=new WebSocket('ws://127.0.0.1:8792/room',{origin:site})
        await new Promise((resolve,reject)=>{
          probe.once('unexpected-response',(_,res)=>{res.resume();resolve(res.statusCode)})
@@ -212,7 +226,7 @@ try{
      assert.equal(next.players.length,1)
      assert(!next.packets.some(m=>m.chat==='Room check'))
    }
-   console.log(edge?'PASS: 25 peers, overflow rejected, admin origin blocked':'PASS: 25 connected peers received movement and chat, player 26 isolated')
+   console.log(edge?'PASS: 25 peers, overflow rejected, unrelated origin blocked':'PASS: 25 connected peers received movement and chat, player 26 isolated')
  }
  console.log(edge?'PASS: Cloudflare pilot access, duplicate rejection, profile privacy, movement, chat and reconnect':'PASS: pilot access, profile privacy, shared movement/chat, reconnect, launch and pause')
 }finally{

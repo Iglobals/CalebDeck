@@ -23,9 +23,11 @@ export function checkGameServer(endpoint: string, project: string): Promise<bool
       let reply;
       try { reply = JSON.parse(data); } catch { return finish(unavailable); }
       if (reply?.service !== 'caleb-life:v1') return finish('Unexpected game server version.');
+      if (reply.campus !== 2) return finish('Campus versions differ. Deploy the matching room before the session.');
+      if (typeof reply.pilotOnly !== 'boolean') return finish('Unknown game server access policy.');
+      if (reply.ready !== true) return finish('Game server is waiting for Firebase. Check the launch setting or pilot connection.');
       if (!project || reply.project !== project) return finish('Site and game server Firebase projects differ.');
-      if (reply.ready !== true) return finish('Game server has not loaded the Firestore launch setting.');
-      finish(undefined, reply.pilotOnly === true);
+      finish(undefined, reply.pilotOnly);
     };
   });
 }
